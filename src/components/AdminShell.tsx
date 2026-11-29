@@ -10,7 +10,9 @@ interface AdminShellProps {
   children: React.ReactNode;
 }
 
-const GROUPS = [...new Set(STAFF_LINKS.map((l) => l.group))];
+/** Urutan grup sidebar. Finance & Messenger berada di bawah Operasional; grup boleh kosong dulu. */
+const GROUP_ORDER = ['Ringkasan', 'Operasional', 'Finance', 'Messenger', 'Konten portal'];
+const GROUPS = [...new Set([...GROUP_ORDER, ...STAFF_LINKS.map((l) => l.group)])];
 
 type StaffLink = (typeof STAFF_LINKS)[number];
 
@@ -169,6 +171,9 @@ export const AdminShell: React.FC<AdminShellProps> = ({ route, email, onSignOut,
         {GROUPS.map((group) => (
           <div key={group}>
             <p className="px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">{group}</p>
+            {!STAFF_LINKS.some((l) => l.group === group) && (
+              <p className="px-2 py-1 text-xs text-slate-400">Belum ada menu</p>
+            )}
             <ul className="space-y-0.5">
               {STAFF_LINKS.filter((l) => l.group === group).map((link, i, list) => {
                 if (!link.parent) return <SidebarLink key={link.href} link={link} route={route} />;

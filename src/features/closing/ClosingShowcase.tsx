@@ -63,10 +63,10 @@ export const ClosingShowcase: React.FC = () => {
             <button
               type="button"
               onClick={() => setZoom({ src: card.src, alt: `Flyer closing ${card.names}` })}
-              className="group block w-full overflow-hidden rounded-xl bg-white text-left ring-1 ring-slate-200 hover:ring-amber-400 cursor-zoom-in"
+              className="group block w-full overflow-hidden glass-card rounded-xl text-left hover:ring-1 hover:ring-amber-400 cursor-zoom-in"
               aria-label={`Perbesar flyer closing ${card.names}`}
             >
-              <span className="block aspect-[4/5] bg-stone-100">
+              <span className="block aspect-[4/5] bg-white/50 ring-1 ring-white/80">
                 <img src={card.thumb} alt={`Flyer closing ${card.names}`} loading="lazy" className="h-full w-full object-contain" />
               </span>
               <span className="block px-2.5 py-2">

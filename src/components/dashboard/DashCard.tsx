@@ -17,7 +17,7 @@ interface DashCardProps {
 export const DashCard: React.FC<DashCardProps> = ({ id, title, Icon, action, headerExtra, className, children }) => (
   <section
     aria-labelledby={id}
-    className={`flex flex-col rounded-2xl bg-white p-5 ring-1 ring-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${className ?? ''}`}
+    className={`flex flex-col rounded-2xl glass-card p-5 ${className ?? ''}`}
   >
     <div className="flex items-center justify-between gap-3">
       <h2 id={id} className="flex items-center gap-2 text-sm font-bold text-slate-950">
@@ -39,7 +39,7 @@ export const DashCard: React.FC<DashCardProps> = ({ id, title, Icon, action, hea
 
 /** Teks status kosong yang seragam di semua kartu. */
 export const EmptyNote: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <p className="rounded-xl bg-stone-50 px-3 py-4 text-center text-sm text-slate-500">{children}</p>
+  <p className="rounded-xl bg-white/50 ring-1 ring-white/80 px-3 py-4 text-center text-sm text-slate-500">{children}</p>
 );
 
 /** Kerangka abu-abu saat data dimuat. */

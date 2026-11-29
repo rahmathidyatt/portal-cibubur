@@ -154,7 +154,7 @@ export const JinglePlayer: React.FC = () => {
     'grid h-7 w-7 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-900/5 hover:text-slate-950 cursor-pointer';
 
   return (
-    <div ref={rootRef} data-jingle className="fixed bottom-3 left-3 sm:bottom-4 sm:left-4 z-40 max-w-[calc(100vw-1.5rem)]">
+    <div ref={rootRef} data-jingle className="fixed bottom-[84px] right-3 sm:bottom-[120px] sm:right-4 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col items-end">
       <audio
         ref={audioRef}
         preload="none"

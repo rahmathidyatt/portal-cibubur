@@ -94,7 +94,7 @@ export const StudioPage: React.FC = () => {
   }, []);
 
   return (
-    <section className="bg-stone-50 min-h-[70vh]">
+    <section className="min-h-[70vh]">
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6 py-8 sm:py-10">
         <p className="text-xs text-slate-500">Alat bantu agen</p>
         <h1 className="mt-1 text-2xl font-bold text-slate-950">Studio Agen</h1>

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ExternalLink, MessageCircle, Send, X } from 'lucide-react';
+import { ExternalLink, Send, X } from 'lucide-react';
+import { SiO, type SiOHandle } from './SiO';
 import { OFFICE_IDENTITY, OFFICE_STAFF_CONTACTS, WEEKLY_OFFICE_HOURS } from '../../data/cibuburData';
 import { getScheduleStore } from '../floortime/scheduleStore';
 import type { ScheduleData } from '../floortime/engine';
@@ -66,11 +67,17 @@ const Avatar: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'sm' }) => (
   </span>
 );
 
-/** Pop-up chat "Epigram" (asisten Brighton HUB Cibubur): bot FAQ yang menjawab dari data portal. */
-/** aboveJingle: tombol chat berada di atas tombol jingle (saat admin login). */
-export const Minbur: React.FC<{ aboveJingle?: boolean }> = ({ aboveJingle = false }) => {
+/**
+ * Pop-up chat "Epigram" (asisten Brighton HUB Cibubur): bot FAQ yang menjawab dari data portal.
+ * Dibuka lewat maskot "Si O" (huruf O logo Brighton) di bagian bawah layar.
+ */
+export const Minbur: React.FC = () => {
   const { lang } = useLang();
   const [open, setOpen] = useState(false);
+  const catRef = useRef<SiOHandle>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  /** Posisi chat di layar ≥ 640 px: tepat di atas maskot. */
+  const [panelPos, setPanelPos] = useState<{ left: number; bottom: number } | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
   const [input, setInput] = useState('');
   const [typing, setTyping] = useState(false);
@@ -83,6 +90,33 @@ export const Minbur: React.FC<{ aboveJingle?: boolean }> = ({ aboveJingle = fals
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, typing]);
+
+  // Chat di atas maskot (laptop); di HP chat tetap layar penuh.
+  useEffect(() => {
+    if (!open) return;
+    const placePanel = () => {
+      const r = catRef.current?.rect();
+      if (!r || !window.matchMedia('(min-width: 640px)').matches) return setPanelPos(null);
+      const w = 360;
+      setPanelPos({
+        left: Math.round(Math.min(Math.max(r.left + r.width / 2 - w / 2, 8), window.innerWidth - w - 8)),
+        bottom: r.height + 16
+      });
+    };
+    placePanel();
+    // Tutup dengan klik di mana saja di luar chat (klik maskot ditangani maskotnya sendiri).
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (panelRef.current?.contains(t) || catRef.current?.element()?.contains(t)) return;
+      setOpen(false);
+    };
+    window.addEventListener('resize', placePanel);
+    document.addEventListener('pointerdown', onDown);
+    return () => {
+      window.removeEventListener('resize', placePanel);
+      document.removeEventListener('pointerdown', onDown);
+    };
+  }, [open]);
 
   useEffect(() => {
     // Di HP keyboard tidak langsung muncul agar agen bisa membaca dulu.
@@ -310,14 +344,14 @@ export const Minbur: React.FC<{ aboveJingle?: boolean }> = ({ aboveJingle = fals
   };
 
   return (
-    <div
-      className={`fixed left-3 z-40 sm:left-4 ${aboveJingle ? 'bottom-[4.25rem] sm:bottom-[4.5rem]' : 'bottom-3 sm:bottom-4'}`}
-    >
+    <>
       {open && (
         <div
+          ref={panelRef}
           role="dialog"
           aria-label="Chat Epigram"
-          className="fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-stone-50 sm:static sm:z-auto sm:mb-3 sm:h-[min(560px,calc(100dvh-12rem))] sm:w-[360px] sm:rounded-2xl sm:bg-white/60 sm:shadow-2xl sm:ring-1 sm:ring-white/60 sm:backdrop-blur-xl"
+          style={panelPos ? { left: panelPos.left, bottom: panelPos.bottom } : undefined}
+          className="fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-stone-50 sm:inset-auto sm:h-[min(560px,calc(100dvh-10rem))] sm:w-[360px] sm:rounded-2xl sm:bg-white/60 sm:shadow-2xl sm:ring-1 sm:ring-white/60 sm:backdrop-blur-xl"
         >
           <div className="flex items-center gap-3 bg-slate-950 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white sm:bg-slate-950/80 sm:backdrop-blur">
             <Avatar size="md" />
@@ -431,16 +465,7 @@ export const Minbur: React.FC<{ aboveJingle?: boolean }> = ({ aboveJingle = fals
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-label={open ? 'Tutup chat Epigram' : 'Chat Epigram'}
-        title="Chat Epigram"
-        className={`${open ? 'hidden sm:grid' : 'grid'} h-12 w-12 place-items-center rounded-full bg-white/45 text-amber-600 ring-1 ring-slate-900/10 shadow-[0_8px_30px_rgba(15,23,42,0.12)] backdrop-blur-xl backdrop-saturate-150 transition hover:bg-white/80`}
-      >
-        {open ? <X className="h-5 w-5" aria-hidden="true" /> : <MessageCircle className="h-6 w-6 text-amber-600" aria-hidden="true" />}
-      </button>
-    </div>
+      <SiO handle={catRef} open={open} onOpen={() => setOpen(true)} onClose={() => setOpen(false)} />
+    </>
   );
 };

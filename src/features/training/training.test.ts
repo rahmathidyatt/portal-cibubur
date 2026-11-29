@@ -104,7 +104,7 @@ test('impor rekap memakai warna: hijau lulus, merah menunggu nilai', () => {
   assert.equal(agentStatus(u), 'menunggu');
   assert.equal(Object.keys(u.pending).length, 10);
   assert.equal(agentStatus(i), 'menunggu');
-  assert.deepEqual(Object.keys(i.pending), ['primary-secondary']);
+  assert.deepEqual(Object.keys(i.pending), ['listing-modal']);
   assert.equal(i.scores['dokumen-kepemilikan'], 100);
 });
 

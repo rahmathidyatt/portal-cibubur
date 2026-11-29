@@ -39,12 +39,12 @@ export const OfficeHoursLocation: React.FC<OfficeHoursLocationProps> = ({ weekly
   }
 
   return (
-    <section id="jam-operasional" className="scroll-mt-20 py-12 sm:py-16 bg-white border-b border-slate-200">
+    <section id="jam-operasional" className="scroll-mt-20 py-12 sm:py-16 border-b border-white/70">
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6">
         <SectionHeading overline="Kunjungi kami" title="Jam operasional & lokasi" />
 
         {/* Satu kartu: jam layanan di kiri, alamat di kanan. */}
-        <div className="mx-auto mt-8 grid max-w-4xl grid-cols-1 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:grid-cols-2">
+        <div className="mx-auto mt-8 grid max-w-4xl grid-cols-1 overflow-hidden rounded-2xl glass-card md:grid-cols-2">
           <div className="p-5 sm:p-6">
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-950">
               <Clock className="w-4 h-4 text-slate-500" />
@@ -77,7 +77,7 @@ export const OfficeHoursLocation: React.FC<OfficeHoursLocationProps> = ({ weekly
             </ul>
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-slate-200 bg-stone-50/60 p-5 sm:p-6 md:border-l md:border-t-0">
+          <div className="flex flex-col gap-3 border-t border-white/80 bg-white/50 p-5 sm:p-6 md:border-l md:border-t-0">
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-950">
               <MapPin className="w-4 h-4 text-slate-500" />
               Alamat kantor

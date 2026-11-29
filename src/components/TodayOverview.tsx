@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useAdmin } from '../hooks/useAdmin';
-import type { OfficeDaySchedule } from '../data/cibuburData';
 import { ArrowUpRight, Cake, CalendarPlus, FilePen, Send, type LucideIcon } from 'lucide-react';
 import { FloorTimeTodayCard } from './dashboard/FloorTimeTodayCard';
 import { DealingRoomTodayCard } from './dashboard/DealingRoomTodayCard';
@@ -17,11 +16,7 @@ import {
   todayInJakarta
 } from '../utils/schedule';
 
-interface TodayOverviewProps {
-  weeklyHours: OfficeDaySchedule[];
-}
-
-export const TodayOverview: React.FC<TodayOverviewProps> = ({ weeklyHours }) => {
+export const TodayOverview: React.FC = () => {
   const now = useJakartaClock();
   const today = todayInJakarta(now);
   const anniv = officeAnniversary(OFFICE_IDENTITY.foundedDate, today);
@@ -33,10 +28,11 @@ export const TodayOverview: React.FC<TodayOverviewProps> = ({ weeklyHours }) => 
   const cards = 1 + (FEATURES.dealingRoom ? 1 : 0) + (showAnnouncements ? 1 : 0);
 
   return (
-    <section id="beranda" className="scroll-mt-20 border-b border-slate-200 bg-stone-50">
-      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <section id="beranda" className="relative overflow-hidden scroll-mt-20 border-b border-white/70">
+      <div aria-hidden="true" className="beranda-dots pointer-events-none absolute inset-0" />
+      <div className="relative z-10 max-w-[1140px] mx-auto px-4 sm:px-6 py-8 sm:py-12">
         <div>
-          <DateClock weeklyHours={weeklyHours} />
+          <DateClock />
           <h1 className="sr-only">Brighton HUB Cibubur</h1>
           <BirthdayReminder today={today} />
           {FEATURES.dealingRoom && (
@@ -75,7 +71,7 @@ export const TodayOverview: React.FC<TodayOverviewProps> = ({ weeklyHours }) => 
           {FEATURES.dealingRoom && <DealingRoomTodayCard today={today} minutesNow={minutesNow} />}
           <AnnouncementsCard onLoaded={setAnnouncementCount} />
         </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4 sm:gap-4">
           <ActionCard
             href={OFFICE_IDENTITY.smartMessengerOrderUrl}
             Icon={Send}
@@ -102,15 +98,15 @@ const ActionCard: React.FC<{ href: string; Icon: LucideIcon; title: string; hint
     href={href}
     target="_blank"
     rel="noopener noreferrer"
-    className="group flex items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition duration-150 hover:-translate-y-0.5 hover:shadow-md hover:ring-2 hover:ring-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 active:translate-y-0 sm:p-5"
+    className="group relative flex flex-col items-start glass-card rounded-[14px] p-3 text-left transition duration-150 hover:-translate-y-0.5 hover:shadow-md hover:ring-2 hover:ring-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 active:translate-y-0 sm:static sm:flex-row sm:items-center sm:gap-4 sm:rounded-2xl sm:p-5"
   >
-    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-950 text-amber-400">
-      <Icon className="h-5 w-5" aria-hidden="true" />
+    <span className="mb-2 grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-slate-950 text-amber-400 sm:mb-0 sm:h-11 sm:w-11 sm:rounded-xl">
+      <Icon className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
     </span>
-    <span className="min-w-0 flex-1">
-      <span className="block text-sm font-bold text-slate-950 group-hover:text-amber-700 sm:text-base">{title}</span>
-      <span className="mt-0.5 block text-xs text-slate-600 sm:text-sm">{hint}</span>
+    <span className="min-w-0 flex-1 pr-5 sm:pr-0">
+      <span className="block text-[14px] leading-[1.25] font-bold text-slate-950 group-hover:text-amber-700 sm:text-base">{title}</span>
+      <span className="mt-[2px] block text-[11.5px] leading-[1.35] text-slate-600 sm:mt-0.5 sm:text-sm">{hint}</span>
     </span>
-    <ArrowUpRight className="h-5 w-5 shrink-0 text-slate-400 transition group-hover:text-amber-600" aria-hidden="true" />
+    <ArrowUpRight className="absolute right-2.5 top-3 h-4 w-4 shrink-0 text-slate-400 transition group-hover:text-amber-600 sm:static sm:h-5 sm:w-5" aria-hidden="true" />
   </a>
 );

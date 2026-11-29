@@ -78,7 +78,7 @@ export const STAFF_LINKS = [
     Icon: CalendarRange
   },
   {
-    group: 'Operasional',
+    group: 'Messenger',
     href: '#staf-nota',
     route: 'staf-nota' as PortalRoute,
     label: 'Nota Smart Messenger',
@@ -200,7 +200,7 @@ export const ReservationMenu: React.FC<{ route: PortalRoute }> = ({ route }) =>
     <a
       href={RESERVATION_LINKS[0].href}
       aria-current={route === RESERVATION_LINKS[0].route ? 'page' : undefined}
-      className={`transition-colors hover:text-slate-950 ${route === RESERVATION_LINKS[0].route ? 'text-slate-950' : ''}`}
+      className={`nav-pill ${route === RESERVATION_LINKS[0].route ? 'nav-pill-on' : ''}`}
     >
       {RESERVATION_LINKS[0].label}
     </a>
@@ -241,9 +241,7 @@ export const NavMenu: React.FC<{ label: string; links: MenuLink[]; route: Portal
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`inline-flex items-center gap-1 transition-colors cursor-pointer ${
-          isActive ? 'text-slate-950' : 'hover:text-slate-950'
-        }`}
+        className={`nav-pill gap-1 cursor-pointer ${isActive ? 'nav-pill-on' : ''}`}
       >
         {label}
         <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />

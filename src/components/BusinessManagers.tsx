@@ -67,8 +67,8 @@ const PrincipalSection: React.FC<{
       )}
     </div>
     {principals.length === 0 ? (
-      <div className="mt-3 flex items-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 bg-white px-4 py-5">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-stone-100 text-slate-400">
+      <div className="mt-3 flex items-center gap-3 rounded-2xl glass-card border-2 border-dashed border-slate-200 px-4 py-5">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/50 ring-1 ring-white/80 text-slate-400">
           <Crown className="h-6 w-6" aria-hidden="true" />
         </span>
         <div>
@@ -271,7 +271,7 @@ export const BusinessManagers: React.FC = () => {
     return (
       <li
         key={bm.id}
-        className="w-[calc(25%-6px)] sm:w-[calc(20%-10px)] lg:w-[calc(11.111%-11px)] overflow-hidden rounded-xl bg-white ring-1 ring-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:-translate-y-0.5 hover:shadow-md"
+        className="w-[calc(25%-6px)] sm:w-[calc(20%-10px)] lg:w-[calc(11.111%-11px)] overflow-hidden glass-card rounded-xl transition hover:-translate-y-0.5 hover:shadow-md"
       >
         {photo ? (
           <img
@@ -325,7 +325,7 @@ export const BusinessManagers: React.FC = () => {
   };
 
   return (
-    <section id="business-manager" className="scroll-mt-20 py-12 sm:py-16 bg-white border-b border-slate-200">
+    <section id="business-manager" className="scroll-mt-20 py-12 sm:py-16 border-b border-white/70">
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6">
         <SectionHeading
           overline="Pimpinan unit"

@@ -8,8 +8,8 @@ import { CardSkeleton, DashCard, EmptyNote } from './DashCard';
 const STATUS_STYLE: Record<RoomSlotStatus, string> = {
   Tersedia: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
   Terisi: 'bg-amber-100 text-amber-900 ring-amber-300',
-  'Sudah Lewat': 'bg-slate-50 text-slate-400 ring-slate-200 line-through',
-  'Di Luar Jam': 'bg-slate-50 text-slate-400 ring-slate-200'
+  'Sudah Lewat': 'bg-white/50 text-slate-400 ring-white/80 line-through',
+  'Di Luar Jam': 'bg-white/50 text-slate-400 ring-white/80'
 };
 
 /** Sisa slot Dealing Room hari ini. */

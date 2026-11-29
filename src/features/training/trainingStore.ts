@@ -124,7 +124,7 @@ function createSupabaseStore(config: SupabaseConfig): TrainingStore {
       requireAdmin(auth);
       const res = await supabaseFetch(
         config,
-        'rest/v1/training_agents?select=id,name,scores,pending,graduated,note,gender,scored_batch,to_enter&order=created_at.asc',
+        'rest/v1/training_agents?select=id,name,scores,pending,graduated,note,gender,scored_batch,to_enter&order=created_at.asc,name.asc,id.asc',
         { accessToken: auth.accessToken }
       );
       return ((await res.json()) as Row[]).map(toAgent);

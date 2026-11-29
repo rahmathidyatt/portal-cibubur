@@ -62,6 +62,7 @@ import { useAutoTranslate } from './i18n/AutoTranslate';
 import { AdminProvider, useAdmin } from './hooks/useAdmin';
 import { ToastProvider } from './hooks/useToast';
 import { isStaffRoute, useHashRoute, type PortalRoute } from './hooks/useHashRoute';
+import { useActiveSection } from './hooks/useActiveSection';
 
 const NAV_LINKS = [
   { href: '#beranda', label: 'Beranda' },
@@ -95,6 +96,9 @@ function PortalApp() {
   // Terjemahan hanya untuk dashboard publik; area admin & Notes tetap Bahasa Indonesia.
   useAutoTranslate(lang === 'en' && !onStaffRoute && !onNotes && !onStudio);
 
+  // Menu header yang menyala mengikuti bagian beranda yang sedang tampil.
+  const activeSection = useActiveSection(route === 'beranda');
+
   // Tutup menu HP setiap kali berpindah halaman.
   useEffect(() => setMobileMenuOpen(false), [route]);
 
@@ -105,9 +109,31 @@ function PortalApp() {
 
   const opsStaff = OFFICE_STAFF_CONTACTS[0];
 
+  // Latar kaca + cincin: beranda, Studio Agen, dan halaman reservasi (Floor Time / Dealing Room).
+  const onHome = route === 'beranda' || onStudio || route === 'floortime' || route === 'dealing-room';
+
   return (
-    <div className="min-h-screen flex flex-col bg-white text-slate-900">
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div className={`min-h-screen flex flex-col text-slate-900 ${onHome ? 'relative isolate' : 'bg-white'}`}>
+      {onHome && (
+        <div aria-hidden="true" className="glass-bg">
+          <span className="glass-blob glass-blob-1" />
+          <span className="glass-blob glass-blob-2" />
+          <span className="glass-blob glass-blob-3" />
+        </div>
+      )}
+      {onHome && (
+        <div aria-hidden="true" className="glass-rings">
+          <span className="glass-ring glass-ring-1" />
+          <span className="glass-ring glass-ring-2" />
+          <span className="glass-ring glass-ring-3" />
+          <span className="glass-ring glass-ring-4" />
+        </div>
+      )}
+      <header
+        className={`sticky top-0 z-40 border-b ${
+          onHome ? 'bg-white/60 backdrop-blur-xl backdrop-saturate-150 border-white/80' : 'bg-white/95 backdrop-blur border-slate-200'
+        }`}
+      >
         <div className="max-w-[1140px] mx-auto flex items-center justify-between gap-4 px-4 sm:px-6 py-3">
           <a href="#beranda" aria-label="Brighton HUB Cibubur — beranda" className="shrink-0">
             <BrandMark />
@@ -115,23 +141,32 @@ function PortalApp() {
 
           <nav
             aria-label="Navigasi utama"
-            className="hidden lg:flex items-center gap-3 xl:gap-5 whitespace-nowrap text-sm font-semibold text-slate-600"
+            className="hidden lg:flex items-center gap-0.5 xl:gap-1.5 whitespace-nowrap text-sm font-semibold text-slate-600"
           >
-            <a href={NAV_LINKS[0].href} className="hover:text-slate-950 transition-colors">
+            <a
+              href={NAV_LINKS[0].href}
+              aria-current={activeSection === 'beranda' ? 'location' : undefined}
+              className={`nav-pill ${activeSection === 'beranda' ? 'nav-pill-on' : ''}`}
+            >
               {NAV_LINKS[0].label}
             </a>
             {isAdmin && (
               <a
                 href="#studio"
                 aria-current={onStudio ? 'page' : undefined}
-                className={`transition-colors ${onStudio ? 'text-slate-950' : 'hover:text-slate-950'}`}
+                className={`nav-pill ${onStudio ? 'nav-pill-on' : ''}`}
               >
                 Studio Agen
               </a>
             )}
             <ReservationMenu route={route} />
             {NAV_LINKS.slice(1).map((link) => (
-              <a key={link.href} href={link.href} className="hover:text-slate-950 transition-colors">
+              <a
+                key={link.href}
+                href={link.href}
+                aria-current={activeSection === link.href.slice(1) ? 'location' : undefined}
+                className={`nav-pill ${activeSection === link.href.slice(1) ? 'nav-pill-on' : ''}`}
+              >
                 {link.label}
               </a>
             ))}
@@ -141,11 +176,9 @@ function PortalApp() {
                 title="Area admin"
                 aria-label="Area admin"
                 aria-current={isStaffRoute(route) ? 'page' : undefined}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition-colors ${
-                  isStaffRoute(route) ? 'bg-slate-950 text-white' : 'text-slate-700 ring-1 ring-slate-200 hover:text-slate-950'
-                }`}
+                className={`nav-icon ml-1 ${isStaffRoute(route) ? 'nav-pill-on' : ''}`}
               >
-                <LayoutDashboard className={`w-4 h-4 ${isStaffRoute(route) ? 'text-amber-400' : 'text-amber-600'}`} />
+                <LayoutDashboard className={`w-4 h-4 ${isStaffRoute(route) ? 'text-slate-950' : 'text-amber-600'}`} />
                 <span className="sr-only">Area admin</span>
               </a>
             )}
@@ -155,11 +188,9 @@ function PortalApp() {
                 title="Notes"
                 aria-label="Notes"
                 aria-current={onNotes ? 'page' : undefined}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition-colors ${
-                  onNotes ? 'bg-slate-950 text-white' : 'text-slate-700 ring-1 ring-slate-200 hover:text-slate-950'
-                }`}
+                className={`nav-icon ${onNotes ? 'nav-pill-on' : ''}`}
               >
-                <StickyNote className={`w-4 h-4 ${onNotes ? 'text-amber-400' : 'text-amber-600'}`} />
+                <StickyNote className={`w-4 h-4 ${onNotes ? 'text-slate-950' : 'text-amber-600'}`} />
                 <span className="sr-only">Notes</span>
               </a>
             )}
@@ -267,7 +298,7 @@ function PortalApp() {
       <main className="flex-1">
         {route === 'beranda' ? (
           <>
-            <TodayOverview weeklyHours={WEEKLY_OFFICE_HOURS} />
+            <TodayOverview />
             <Achievements />
             <BusinessManagers />
             <StaffWhatsAppDirectory contacts={OFFICE_STAFF_CONTACTS} />
@@ -321,13 +352,13 @@ function PortalApp() {
 
       <LoginDialog open={loginOpen} onClose={handleCloseLogin} />
 
-      <SiteFooter isAdmin={isAdmin} onLogin={() => setLoginOpen(true)} showStatus={route !== 'beranda'} />
+      <SiteFooter isAdmin={isAdmin} onLogin={() => setLoginOpen(true)} showStatus={route !== 'beranda'} glass={onHome} />
       {isAdmin && (
         <Suspense fallback={null}>
           <JinglePlayer />
         </Suspense>
       )}
-      {!isStaffRoute(route) && !onNotes && !onStudio && <Minbur aboveJingle={isAdmin} />}
+      {!isStaffRoute(route) && !onNotes && !onStudio && <Minbur />}
     </div>
   );
 }
@@ -397,12 +428,14 @@ function StaffPage({ route }: { route: PortalRoute }) {
 }
 
 /** Footer: identitas kantor + tanggal berdiri (ulang tahun kantor). */
-function SiteFooter({ isAdmin, onLogin, showStatus }: { isAdmin: boolean; onLogin: () => void; showStatus: boolean }) {
+function SiteFooter({ isAdmin, onLogin, showStatus, glass }: { isAdmin: boolean; onLogin: () => void; showStatus: boolean; glass?: boolean }) {
   const today = todayInJakarta();
   const anniv = officeAnniversary(OFFICE_IDENTITY.foundedDate, today);
   return (
-    <footer className="bg-white border-t border-slate-200">
-      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-500">
+    <footer className={glass ? 'border-t border-white/80' : 'border-t border-slate-200'}>
+      {/* Nilai CHASE selalu paling bawah halaman; baris info ada di dalam pitanya. */}
+      <ValuesBand>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-neutral-800">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>
             © {today.slice(0, 4)} {OFFICE_IDENTITY.name} · Centrum Cibubur
@@ -411,7 +444,7 @@ function SiteFooter({ isAdmin, onLogin, showStatus }: { isAdmin: boolean; onLogi
             <button
               type="button"
               onClick={onLogin}
-              className="inline-flex items-center gap-1 font-semibold text-slate-600 hover:text-slate-950 cursor-pointer"
+              className="inline-flex items-center gap-1 font-semibold text-neutral-900 hover:text-black cursor-pointer"
             >
               <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
               Masuk staf
@@ -437,8 +470,7 @@ function SiteFooter({ isAdmin, onLogin, showStatus }: { isAdmin: boolean; onLogi
         )}
         </div>
       </div>
-      {/* Nilai CHASE selalu paling bawah halaman. */}
-      <ValuesBand />
+      </ValuesBand>
     </footer>
   );
 }

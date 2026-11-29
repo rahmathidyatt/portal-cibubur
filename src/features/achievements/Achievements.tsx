@@ -50,7 +50,7 @@ export const Achievements: React.FC = () => {
   if (items.length === 0 && !isAdmin) return null;
 
   return (
-    <section id="pencapaian" className="scroll-mt-20 py-12 sm:py-16 bg-stone-50 border-b border-slate-200">
+    <section id="pencapaian" className="scroll-mt-20 py-12 sm:py-16 border-b border-white/70">
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6">
         <SectionHeading
           overline="Prestasi kantor"
@@ -89,7 +89,7 @@ export const Achievements: React.FC = () => {
             {items.map((a) => (
               <li
                 key={a.id}
-                className="flex w-full max-w-[520px] gap-4 rounded-2xl bg-white p-3 ring-1 ring-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-4"
+                className="flex w-full max-w-[520px] gap-4 glass-card rounded-2xl p-3 sm:p-4"
               >
                 <button
                   type="button"

@@ -20,7 +20,7 @@ export const StaffWhatsAppDirectory: React.FC<StaffWhatsAppDirectoryProps> = ({ 
   };
 
   return (
-    <section id="kontak-staf" className="scroll-mt-20 py-12 sm:py-16 bg-stone-50 border-b border-slate-200">
+    <section id="kontak-staf" className="scroll-mt-20 py-12 sm:py-16 border-b border-white/70">
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6">
         <SectionHeading overline="Hubungi kami" title="Kontak staf kantor" />
 
@@ -32,7 +32,7 @@ export const StaffWhatsAppDirectory: React.FC<StaffWhatsAppDirectoryProps> = ({ 
             return (
               <article
                 key={contact.id}
-                className="bg-white ring-1 ring-slate-200 rounded-2xl p-5 flex flex-col gap-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                className="glass-card rounded-2xl p-5 flex flex-col gap-3"
               >
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">{contact.division}</p>

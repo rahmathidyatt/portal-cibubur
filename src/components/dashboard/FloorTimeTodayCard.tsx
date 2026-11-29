@@ -47,7 +47,7 @@ export const FloorTimeTodayCard: React.FC<{ today: string; minutesNow: number }>
             return (
               <div
                 key={slot.key}
-                className={`rounded-xl p-3 ring-1 ${live ? 'bg-amber-50 ring-amber-300' : 'bg-stone-50 ring-slate-200'} ${done ? 'opacity-80' : ''}`}
+                className={`rounded-xl p-3 ring-1 ${live ? 'bg-amber-50 ring-amber-300' : 'bg-white/50 ring-white/80'} ${done ? 'opacity-80' : ''}`}
               >
                 <p className="flex items-center justify-between gap-2 text-xs font-bold text-slate-900">
                   {slot.shiftName}

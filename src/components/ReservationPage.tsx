@@ -350,7 +350,7 @@ export const ReservationPage: React.FC<ReservationPageProps> = ({
       : 'Pesan ruang diskusi klien per sesi 2 jam.';
 
   return (
-    <section className="bg-stone-50 min-h-[70vh] py-8 sm:py-12">
+    <section className="min-h-[70vh] py-8 sm:py-12">
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6">
         <nav aria-label="Breadcrumb" className="text-xs text-slate-500">
           <a href="#beranda" className="hover:text-slate-900">

@@ -91,7 +91,7 @@ export const AnnouncementsCard: React.FC<{ className?: string; onLoaded?: (count
   return (
     <section
       aria-labelledby="pengumuman-title"
-      className={`flex flex-col rounded-2xl bg-white p-5 ring-1 ring-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${className ?? ''}`}
+      className={`flex flex-col rounded-2xl glass-card p-5 ${className ?? ''}`}
     >
       <div className="flex items-center justify-between gap-3">
         <h2 id="pengumuman-title" className="flex items-center gap-2 text-sm font-bold text-slate-950">
@@ -186,7 +186,7 @@ export const AnnouncementsCard: React.FC<{ className?: string; onLoaded?: (count
                         {item.title}
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            isToday ? 'bg-amber-400 text-slate-950' : 'bg-stone-100 text-slate-600 ring-1 ring-slate-200'
+                            isToday ? 'bg-amber-400 text-slate-950' : 'bg-white/50 text-slate-600 ring-1 ring-white/80'
                           }`}
                         >
                           {label}
