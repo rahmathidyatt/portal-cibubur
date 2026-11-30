@@ -265,5 +265,16 @@ export const EN_DICTIONARY: Record<string, string> = {
   'Reservasi gagal disimpan.': 'The reservation could not be saved.',
   'Pembatalan gagal.': 'Cancellation failed.',
   'Komersial & Kavling': 'Commercial & Land plots',
-  'CitraGran & Ruko': 'CitraGran & Shophouses'
+  'CitraGran & Ruko': 'CitraGran & Shophouses',
+  // Aksesibilitas
+  Aksesibilitas: 'Accessibility',
+  'Gangguan Motorik': 'Motor impairment',
+  Dysleksia: 'Dyslexia',
+  'Teks Besar': 'Large text',
+  'Kontras Tinggi': 'High contrast',
+  'Buta Warna': 'Color blind',
+  'Highlight Tautan': 'Highlight links',
+  'Panduan Baca': 'Reading guide',
+  'Mode Suara': 'Voice mode',
+  'Reset Semua': 'Reset all'
 };

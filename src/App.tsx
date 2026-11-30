@@ -32,7 +32,6 @@ import { MedproRecapPage } from './features/medpro/MedproRecapPage';
 import { ReservationPage } from './components/ReservationPage';
 import { ReservationMenu, RESERVATION_LINKS } from './components/ReservationMenu';
 import { AdminShell } from './components/AdminShell';
-import { OfficeStatusBadge } from './components/LiveClock';
 import { ValuesBand } from './components/ValuesBand';
 import { BrandMark } from './components/BrandMark';
 
@@ -63,6 +62,8 @@ import { AdminProvider, useAdmin } from './hooks/useAdmin';
 import { ToastProvider } from './hooks/useToast';
 import { isStaffRoute, useHashRoute, type PortalRoute } from './hooks/useHashRoute';
 import { useActiveSection } from './hooks/useActiveSection';
+import { AccessibilityMenu } from './features/a11y/AccessibilityMenu';
+import { CursorSmoke } from './components/CursorSmoke';
 
 const NAV_LINKS = [
   { href: '#beranda', label: 'Beranda' },
@@ -129,6 +130,7 @@ function PortalApp() {
           <span className="glass-ring glass-ring-4" />
         </div>
       )}
+      <CursorSmoke />
       <header
         className={`sticky top-0 z-40 border-b ${
           onHome ? 'bg-white/60 backdrop-blur-xl backdrop-saturate-150 border-white/80' : 'bg-white/95 backdrop-blur border-slate-200'
@@ -197,6 +199,7 @@ function PortalApp() {
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
+            <AccessibilityMenu enabled={!onStaffRoute && !onNotes} />
             {!onStaffRoute && !onNotes && !onStudio && <LangToggle />}
             {isAdmin ? (
               <button
@@ -322,7 +325,7 @@ function PortalApp() {
           )
         ) : isStaffRoute(route) ? (
           isAdmin ? (
-            <AdminShell route={route} email={session?.email ?? null} onSignOut={() => void signOut()}>
+            <AdminShell route={route} email={session?.email ?? null}>
               <Suspense
                 fallback={
                   <div className="max-w-[1140px] mx-auto px-6 py-12 space-y-3 animate-pulse" aria-label="Memuat">
@@ -352,7 +355,7 @@ function PortalApp() {
 
       <LoginDialog open={loginOpen} onClose={handleCloseLogin} />
 
-      <SiteFooter isAdmin={isAdmin} onLogin={() => setLoginOpen(true)} showStatus={route !== 'beranda'} glass={onHome} />
+      <SiteFooter isAdmin={isAdmin} onLogin={() => setLoginOpen(true)} glass={onHome} />
       {isAdmin && (
         <Suspense fallback={null}>
           <JinglePlayer />
@@ -428,7 +431,7 @@ function StaffPage({ route }: { route: PortalRoute }) {
 }
 
 /** Footer: identitas kantor + tanggal berdiri (ulang tahun kantor). */
-function SiteFooter({ isAdmin, onLogin, showStatus, glass }: { isAdmin: boolean; onLogin: () => void; showStatus: boolean; glass?: boolean }) {
+function SiteFooter({ isAdmin, onLogin, glass }: { isAdmin: boolean; onLogin: () => void; glass?: boolean }) {
   const today = todayInJakarta();
   const anniv = officeAnniversary(OFFICE_IDENTITY.foundedDate, today);
   return (
@@ -452,8 +455,6 @@ function SiteFooter({ isAdmin, onLogin, showStatus, glass }: { isAdmin: boolean;
           )}
         </p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {/* Di beranda status kantor sudah tampil di atas. */}
-        {showStatus && <OfficeStatusBadge weeklyHours={WEEKLY_OFFICE_HOURS} />}
         {/* Info ulang tahun kantor hanya tampil seminggu menjelang & pada harinya. */}
         {(anniv.isToday || anniv.daysUntil <= 7) && (
           <p className="inline-flex items-center gap-1.5">

@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Flag, Trophy, CalendarCheck, ChevronDown, GraduationCap, TrendingUp, ChevronLeft, ChevronRight, LogOut, ShieldCheck } from 'lucide-react';
+import { Flag, Trophy, CalendarCheck, ChevronDown, GraduationCap, TrendingUp, ChevronLeft, ChevronRight, ShieldCheck } from 'lucide-react';
 import type { PortalRoute } from '../hooks/useHashRoute';
 import { STAFF_LINKS } from './ReservationMenu';
 
 interface AdminShellProps {
   route: PortalRoute;
   email: string | null;
-  onSignOut: () => void;
   children: React.ReactNode;
 }
 
@@ -106,7 +105,7 @@ function readCollapsed(): boolean {
 }
 
 /** Tata letak area admin: sidebar di desktop (bisa disembunyikan), tab menu geser di HP. */
-export const AdminShell: React.FC<AdminShellProps> = ({ route, email, onSignOut, children }) => {
+export const AdminShell: React.FC<AdminShellProps> = ({ route, email, children }) => {
   const [collapsed, setCollapsedState] = useState<boolean>(readCollapsed);
   const [openParents, setOpenParents] = useState<Set<string>>(new Set());
   const toggleParent = (name: string) =>
@@ -212,23 +211,6 @@ export const AdminShell: React.FC<AdminShellProps> = ({ route, email, onSignOut,
           </div>
         ))}
       </nav>
-      <div className="border-t border-slate-100 p-3 space-y-0.5">
-        <a
-          href="#beranda"
-          className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-950"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Kembali ke portal
-        </a>
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold text-slate-600 hover:bg-red-50 hover:text-red-700 cursor-pointer"
-        >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-          Keluar
-        </button>
-      </div>
     </aside>
 
     <nav
