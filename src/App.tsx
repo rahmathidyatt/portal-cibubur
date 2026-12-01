@@ -50,6 +50,8 @@ const ClosingRewardPage = lazy(() => import('./features/closing/ClosingRewardPag
 const BcSchedulePage = lazy(() => import('./features/bc/BcSchedulePage').then((m) => ({ default: m.BcSchedulePage })));
 // Jingle hanya untuk admin (diputar selama jam kerja); pengunjung tidak memuatnya sama sekali.
 const JinglePlayer = lazy(() => import('./components/JinglePlayer').then((m) => ({ default: m.JinglePlayer })));
+const FotoPaPage = lazy(() => import('./features/fotopa/FotoPaPage').then((m) => ({ default: m.FotoPaPage })));
+const StikerNamaPage = lazy(() => import('./features/stiker/StikerNamaPage').then((m) => ({ default: m.StikerNamaPage })));
 const StudioPage = lazy(() => import('./features/studio/StudioPage').then((m) => ({ default: m.StudioPage })));
 const NotesPage = lazy(() => import('./features/notes/NotesPage').then((m) => ({ default: m.NotesPage })));
 const NotaMessengerPage = lazy(() =>
@@ -95,7 +97,7 @@ function PortalApp() {
   const onNotes = route === 'notes';
   const onStudio = route === 'studio';
   // Terjemahan hanya untuk dashboard publik; area admin & Notes tetap Bahasa Indonesia.
-  useAutoTranslate(lang === 'en' && !onStaffRoute && !onNotes && !onStudio);
+  useAutoTranslate(lang === 'en' && !onStaffRoute && !onNotes);
 
   // Menu header yang menyala mengikuti bagian beranda yang sedang tampil.
   const activeSection = useActiveSection(route === 'beranda');
@@ -152,15 +154,13 @@ function PortalApp() {
             >
               {NAV_LINKS[0].label}
             </a>
-            {isAdmin && (
-              <a
-                href="#studio"
-                aria-current={onStudio ? 'page' : undefined}
-                className={`nav-pill ${onStudio ? 'nav-pill-on' : ''}`}
-              >
-                Studio Agen
-              </a>
-            )}
+            <a
+              href="#studio"
+              aria-current={onStudio ? 'page' : undefined}
+              className={`nav-pill ${onStudio ? 'nav-pill-on' : ''}`}
+            >
+              Studio Agen
+            </a>
             <ReservationMenu route={route} />
             {NAV_LINKS.slice(1).map((link) => (
               <a
@@ -200,7 +200,7 @@ function PortalApp() {
 
           <div className="flex items-center gap-2 shrink-0">
             <AccessibilityMenu enabled={!onStaffRoute && !onNotes} />
-            {!onStaffRoute && !onNotes && !onStudio && <LangToggle />}
+            {!onStaffRoute && !onNotes && <LangToggle />}
             {isAdmin ? (
               <button
                 type="button"
@@ -232,11 +232,9 @@ function PortalApp() {
             <a href="#beranda" onClick={() => setMobileMenuOpen(false)} className="py-2 hover:text-slate-950">
               Beranda
             </a>
-            {isAdmin && (
-              <a href="#studio" onClick={() => setMobileMenuOpen(false)} className="py-2 hover:text-slate-950">
-                Studio Agen
-              </a>
-            )}
+            <a href="#studio" onClick={() => setMobileMenuOpen(false)} className="py-2 hover:text-slate-950">
+              Studio Agen
+            </a>
             {RESERVATION_LINKS.length > 1 && <p className="pt-2 pb-1 text-xs font-semibold text-slate-500">Reservasi</p>}
             {RESERVATION_LINKS.map(({ href, label, Icon }) => (
               <a
@@ -308,13 +306,9 @@ function PortalApp() {
             <OfficeHoursLocation weeklyHours={WEEKLY_OFFICE_HOURS} />
           </>
         ) : onStudio ? (
-          isAdmin ? (
-            <Suspense fallback={<div className="min-h-[60vh]" aria-label="Memuat" />}>
-              <StudioPage />
-            </Suspense>
-          ) : (
-            <StaffOnly onLogin={() => setLoginOpen(true)} />
-          )
+          <Suspense fallback={<div className="min-h-[60vh]" aria-label="Memuat" />}>
+            <StudioPage />
+          </Suspense>
         ) : onNotes ? (
           isAdmin ? (
             <Suspense fallback={<div className="min-h-[60vh]" aria-label="Memuat" />}>
@@ -411,6 +405,10 @@ function StaffPage({ route }: { route: PortalRoute }) {
       return <NotaInputPage />;
     case 'staf-gemini':
       return <AiUsagePage />;
+    case 'staf-foto-pa':
+      return <FotoPaPage />;
+    case 'staf-stiker':
+      return <StikerNamaPage />;
     case 'staf-bright-day':
       return <BrightDayPage />;
     case 'staf-bright-day-hadir':

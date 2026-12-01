@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Cake, Music, Pause, Play, Plus, Sparkles, Upload } from 'lucide-react';
+import { Cake, Camera, CheckCircle2, ImagePlus, Music, Pause, Play, Plus, Send, Sparkles, Upload } from 'lucide-react';
 import { useAdmin } from '../../hooks/useAdmin';
 import { useToast } from '../../hooks/useToast';
 import { getJingleStore, JINGLES_CHANGED_EVENT } from '../../services/jingleStore';
 import { resolveJingleUrl, titleFromFileName, validateJingleFile, type Jingle } from '../../data/jingles';
 import { getBirthdayStore } from '../../services/birthdayStore';
+import { getBirthdayPhotoStore } from '../../services/birthdayPhotoStore';
+import { matchPhotoFiles, photosToDelete } from '../birthdays/birthdayBc';
+import { BirthdayBcDialog, photoToJpeg } from '../birthdays/BirthdayBcDialog';
 import { getBirthdayWish, saveBirthdayWish, validateWish, type BirthdayWish } from '../../services/settingsStore';
 import { generateBirthdayWish } from '../../services/aiClient';
 import { ConfirmCancelButton } from '../../components/ConfirmCancelButton';
@@ -338,14 +341,72 @@ const BirthdayManager: React.FC = () => {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState<boolean>(false);
   const [manual, setManual] = useState({ code: '', name: '', date: '' });
+  const photoStore = getBirthdayPhotoStore();
+  const [photoCodes, setPhotoCodes] = useState<Set<string>>(new Set());
+  const [bcAgent, setBcAgent] = useState<AgentBirthday | null>(null);
+  const today = todayInJakarta();
+  const todayMonth = Number(today.slice(5, 7));
+  const todayDay = Number(today.slice(8, 10));
 
   const load = useCallback(async () => {
     try {
-      setList(await store.list());
+      const all = await store.list();
+      setList(all);
+      if (!auth.isAdmin) return;
+      // Foto agen: hapus otomatis yang bulan ulang tahunnya sudah lewat (bulan ini & bulan depan disimpan).
+      try {
+        let codes = await photoStore.listCodes(auth);
+        const expired = photosToDelete(codes, all, Number(todayInJakarta().slice(5, 7)));
+        if (expired.length) {
+          await photoStore.remove(expired, auth).catch(() => undefined);
+          codes = codes.filter((c) => !expired.includes(c));
+        }
+        setPhotoCodes(new Set(codes.map((c) => c.toUpperCase())));
+      } catch {
+        /* penyimpanan foto belum siap: daftar tetap tampil */
+      }
     } catch (err) {
       setMessage({ ok: false, text: err instanceof Error ? err.message : 'Gagal memuat data ulang tahun.' });
     }
-  }, [store]);
+  }, [store, photoStore, auth]);
+
+  /** Unggah banyak foto: dicocokkan ke agen dari kode di nama file. */
+  const handlePhotos = (files: FileList | null) => {
+    const picked = [...(files ?? [])].filter((f) => f.type.startsWith('image/'));
+    if (!picked.length) return;
+    const { matched, unmatched } = matchPhotoFiles(
+      picked.map((f) => f.name),
+      list.map((b) => b.code)
+    );
+    void (async () => {
+      setBusy(true);
+      setMessage(null);
+      try {
+        for (const [code, i] of matched) await photoStore.upload(code, await photoToJpeg(picked[i]), auth);
+        await load();
+        setMessage({
+          ok: unmatched.length === 0,
+          text:
+            `${matched.size} foto agen terpasang.` +
+            (unmatched.length
+              ? ` ${unmatched.length} foto tidak cocok dengan kode agen: ${unmatched.map((i) => picked[i].name).join(', ')}. Pasang manual lewat tombol Foto di baris agen.`
+              : '')
+        });
+      } catch (err) {
+        setMessage({ ok: false, text: err instanceof Error ? err.message : 'Foto gagal diunggah.' });
+      } finally {
+        setBusy(false);
+      }
+    })();
+  };
+
+  /** Pasang foto untuk satu agen (manual). */
+  const handleOnePhoto = (b: AgentBirthday, file: File | undefined) => {
+    if (!file) return;
+    void run(async () => {
+      await photoStore.upload(b.code, await photoToJpeg(file), auth);
+    }, `Foto ${b.name} disimpan.`);
+  };
 
   useEffect(() => {
     void load();
@@ -409,7 +470,7 @@ const BirthdayManager: React.FC = () => {
         menampilkan agen yang berulang tahun hari ini dan besok. Tahun lahir tidak disimpan.
       </p>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <label className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-stone-50 p-5 text-center cursor-pointer hover:border-amber-400">
           <Upload className="w-5 h-5 text-slate-500" aria-hidden="true" />
           <span className="text-sm font-semibold text-slate-800">Pilih file ulang tahun</span>
@@ -421,6 +482,23 @@ const BirthdayManager: React.FC = () => {
             className="sr-only"
             onChange={(e) => {
               void handleFile(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+        </label>
+
+        <label className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-stone-50 p-5 text-center cursor-pointer hover:border-amber-400">
+          <ImagePlus className="w-5 h-5 text-slate-500" aria-hidden="true" />
+          <span className="text-sm font-semibold text-slate-800">Unggah foto agen (bisa banyak)</span>
+          <span className="text-xs text-slate-500">Nama file memuat kode agen, mis. SINTA-IZOU.jpg</span>
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            aria-label="Foto agen untuk BC ulang tahun"
+            className="sr-only"
+            onChange={(e) => {
+              handlePhotos(e.target.files);
               e.target.value = '';
             }}
           />
@@ -570,17 +648,50 @@ const BirthdayManager: React.FC = () => {
                     {b.day} {MONTH_NAMES_ID[b.month - 1].slice(0, 3)}
                   </span>
                   <span className="truncate text-sm font-medium text-slate-900">{b.name}</span>
+                  {photoCodes.has(b.code.toUpperCase()) && (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-label="Foto sudah ada" />
+                  )}
                 </span>
-                <ConfirmCancelButton
-                  label="Hapus"
-                  confirmLabel="Ya, hapus"
-                  onConfirm={() => run(() => store.remove(b.code, auth), `${b.name} dihapus.`)}
-                />
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {b.month === todayMonth && b.day === todayDay && (
+                    <button
+                      type="button"
+                      onClick={() => setBcAgent(b)}
+                      disabled={!photoCodes.has(b.code.toUpperCase())}
+                      title={photoCodes.has(b.code.toUpperCase()) ? 'Kirim BC ulang tahun' : 'Unggah foto dulu'}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <Send className="h-3.5 w-3.5" /> Kirim BC
+                    </button>
+                  )}
+                  <label
+                    title={photoCodes.has(b.code.toUpperCase()) ? 'Ganti foto' : 'Unggah foto'}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:ring-amber-400 cursor-pointer"
+                  >
+                    <Camera className="h-3.5 w-3.5" /> Foto
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      aria-label={`Foto ${b.name}`}
+                      onChange={(e) => {
+                        handleOnePhoto(b, e.target.files?.[0]);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  <ConfirmCancelButton
+                    label="Hapus"
+                    confirmLabel="Ya, hapus"
+                    onConfirm={() => run(() => store.remove(b.code, auth), `${b.name} dihapus.`)}
+                  />
+                </span>
               </li>
             ))}
           </ul>
         )}
       </div>
+      {bcAgent && <BirthdayBcDialog agent={bcAgent} onClose={() => setBcAgent(null)} />}
     </div>
   );
 };

@@ -1,6 +1,7 @@
-/** Cuaca kantor (Kota Wisata Cibubur) dari Open-Meteo: gratis, tanpa kunci API, data CC BY 4.0. */
+/** Cuaca kantor (Canadian Broadway, Cileungsi) dari Open-Meteo: gratis, tanpa kunci API, data CC BY 4.0. */
 
-export const OFFICE_COORDS = { lat: -6.373, lon: 106.957 };
+// Kantor Canadian Broadway CB.B 30-31, Limus Nunggal (plus code 6P58JXM8+P4).
+export const OFFICE_COORDS = { lat: -6.36569, lon: 106.96531 };
 
 export const WEATHER_URL =
   `https://api.open-meteo.com/v1/forecast?latitude=${OFFICE_COORDS.lat}&longitude=${OFFICE_COORDS.lon}` +

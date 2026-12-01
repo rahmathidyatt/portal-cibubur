@@ -12,7 +12,8 @@ import {
   ScanSearch,
   Sparkles,
   Undo2,
-  WandSparkles
+  WandSparkles,
+  Lock
 } from 'lucide-react';
 import { useAdmin } from '../../hooks/useAdmin';
 import { useToast } from '../../hooks/useToast';
@@ -84,7 +85,7 @@ const EMPTY_FORM: PropertyForm = {
   agentWa: ''
 };
 
-/** Menu Studio Agen (khusus admin): alat bantu foto & materi promosi listing. */
+/** Menu Studio Agen (terbuka untuk umum; fitur AI Gemini khusus staf): alat bantu foto & materi promosi listing. */
 export const StudioPage: React.FC = () => {
   const [tool, setTool] = useState<Tool>('hd');
   const [form, setForm] = useState<PropertyForm>(EMPTY_FORM);
@@ -139,6 +140,13 @@ export const StudioPage: React.FC = () => {
     </section>
   );
 };
+
+/** Catatan di bawah tombol AI untuk pengunjung umum: fitur Gemini hanya untuk staf (menjaga kuota). */
+const StaffAiNote: React.FC = () => (
+  <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
+    <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Fitur AI khusus staf. Alat lainnya bisa dipakai siapa saja.
+  </p>
+);
 
 const ErrorLine: React.FC<{ text: string | null }> = ({ text }) =>
   text ? (
@@ -266,7 +274,7 @@ const HdTool: React.FC = () => {
 type EditAction = 'hapus' | 'samarkan';
 
 const EditTool: React.FC = () => {
-  const { auth } = useAdmin();
+  const { auth, isAdmin } = useAdmin();
   const toast = useToast();
   const maskRef = useRef<MaskHandle>(null);
   const [base, setBase] = useState<HTMLCanvasElement | null>(null);
@@ -279,7 +287,7 @@ const EditTool: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const find = async (target: 'number' | 'privacy') => {
-    if (!base) return;
+    if (!base || !isAdmin) return;
     setBusy(target);
     setError(null);
     const { data, error: code } = await studioFind(canvasForAi(base), target, auth.accessToken);
@@ -362,15 +370,16 @@ const EditTool: React.FC = () => {
               <span className={label}>1. Tandai area</span>
               <p className="text-sm text-slate-600">Warnai dengan kuas, atau cari otomatis:</p>
               <div className="mt-2 flex flex-col gap-2">
-                <button type="button" className={ghostBtn} disabled={busy !== null} onClick={() => void find('number')}>
+                <button type="button" className={ghostBtn} disabled={busy !== null || !isAdmin} onClick={() => void find('number')}>
                   {busy === 'number' ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanSearch className="h-4 w-4" />}
                   {busy === 'number' ? 'Mencari…' : 'Cari nomor rumah'}
                 </button>
-                <button type="button" className={ghostBtn} disabled={busy !== null} onClick={() => void find('privacy')}>
+                <button type="button" className={ghostBtn} disabled={busy !== null || !isAdmin} onClick={() => void find('privacy')}>
                   {busy === 'privacy' ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanSearch className="h-4 w-4" />}
                   {busy === 'privacy' ? 'Mencari…' : 'Cari wajah & plat'}
                 </button>
               </div>
+              {!isAdmin && <StaffAiNote />}
             </div>
             <fieldset>
               <legend className={label}>2. Pilih tindakan</legend>
@@ -476,7 +485,7 @@ const formData = (f: PropertyForm): Record<string, string> => ({
 /* ---------------------------------------------------------------- flyer */
 
 const FlyerTool: React.FC<{ form: PropertyForm; setForm: React.Dispatch<React.SetStateAction<PropertyForm>> }> = ({ form, setForm }) => {
-  const { auth } = useAdmin();
+  const { auth, isAdmin } = useAdmin();
   const [photo, setPhoto] = useState<HTMLCanvasElement | null>(null);
   const [agentPhoto, setAgentPhoto] = useState<HTMLCanvasElement | null>(null);
   const [prompt, setPrompt] = useState('');
@@ -515,6 +524,7 @@ const FlyerTool: React.FC<{ form: PropertyForm; setForm: React.Dispatch<React.Se
   );
 
   const write = async () => {
+    if (!isAdmin) return;
     setBusy(true);
     setError(null);
     const { data: out, error: code } = await studioFlyerText(prompt, formData(form), auth.accessToken);
@@ -547,9 +557,10 @@ const FlyerTool: React.FC<{ form: PropertyForm; setForm: React.Dispatch<React.Se
           />
         </label>
         <PropertyFields form={form} setForm={setForm} />
-        <button type="button" className={primaryBtn} disabled={busy} onClick={() => void write()}>
+        <button type="button" className={primaryBtn} disabled={busy || !isAdmin} onClick={() => void write()}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {busy ? 'Menulis…' : 'Tulis teks flyer dengan Gemini'}
         </button>
+        {!isAdmin && <StaffAiNote />}
         <ErrorLine text={error} />
         <label className="block">
           <span className={label}>Judul flyer</span>
@@ -609,7 +620,7 @@ const FlyerTool: React.FC<{ form: PropertyForm; setForm: React.Dispatch<React.Se
 /* -------------------------------------------------------------- listing */
 
 const ListingTool: React.FC = () => {
-  const { auth } = useAdmin();
+  const { auth, isAdmin } = useAdmin();
   const toast = useToast();
   const [info, setInfo] = useState('');
   const [caption, setCaption] = useState('');
@@ -617,6 +628,7 @@ const ListingTool: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const write = async () => {
+    if (!isAdmin) return;
     setBusy(true);
     setError(null);
     const { data, error: code } = await studioListingText(info, {}, auth.accessToken);
@@ -637,9 +649,10 @@ const ListingTool: React.FC = () => {
             placeholder={'Tulis bebas semua info penting, misalnya:\n\nRumah 2 lantai di Citra Gran Cibubur, posisi hook, hadap timur. LT 120, LB 150, 4 KT, 3 KM, carport 2 mobil. SHM, sudah renovasi, 5 menit ke tol. Harga 1,25 M nego.\n\nAgen: Monika Sari, WA 0812-3456-7890'}
           />
         </label>
-        <button type="button" className={`${primaryBtn} mt-3`} disabled={busy || info.trim().length < 10} onClick={() => void write()}>
+        <button type="button" className={`${primaryBtn} mt-3`} disabled={busy || !isAdmin || info.trim().length < 10} onClick={() => void write()}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {busy ? 'Membuat listing…' : 'Buat listing dengan Gemini'}
         </button>
+        {!isAdmin && <StaffAiNote />}
         <ErrorLine text={error} />
       </div>
       <div className={card}>

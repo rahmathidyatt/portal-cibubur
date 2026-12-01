@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Calendar, Users, CalendarRange, Receipt, TrendingUp, Music, Cake, GraduationCap, Flag, MessageCircle, ClipboardCheck, Trophy, Gift, FileSearch, CalendarClock, ScanLine, Sparkles } from 'lucide-react';
+import { ChevronDown, Calendar, Users, CalendarRange, Receipt, TrendingUp, Music, Cake, GraduationCap, Flag, MessageCircle, ClipboardCheck, Trophy, Gift, FileSearch, CalendarClock, ScanLine, Sparkles, ImagePlus, Tag } from 'lucide-react';
 import type { PortalRoute } from '../hooks/useHashRoute';
 
 import { FEATURES } from '../data/features';
@@ -164,6 +164,23 @@ export const STAFF_LINKS = [
     label: 'Report',
     hint: 'Checklist, laporan & foto acara',
     Icon: ClipboardCheck
+  },
+
+  {
+    group: 'Operasional',
+    href: '#staf-foto-pa',
+    route: 'staf-foto-pa' as PortalRoute,
+    label: 'Foto PA',
+    hint: 'Hapus & ganti latar kuning',
+    Icon: ImagePlus
+  },
+  {
+    group: 'Operasional',
+    href: '#staf-stiker',
+    route: 'staf-stiker' as PortalRoute,
+    label: 'Stiker Nama',
+    hint: 'PDF F4 siap cetak, 41 stiker',
+    Icon: Tag
   },
 
   {
