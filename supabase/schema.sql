@@ -1058,3 +1058,58 @@ alter table public.medpro_notas add column if not exists items jsonb
 alter table public.training_agents add column if not exists scored_batch jsonb not null default '{}'::jsonb;
 -- Nilai dari Tracking Nilai yang belum diinput ke web resmi Brighton (oranye di rekap).
 alter table public.training_agents add column if not exists to_enter jsonb not null default '{}'::jsonb;
+
+-- Kehadiran admin untuk halaman Kantor (denah pixel art). Heartbeat tiap 30 detik dari area admin.
+create table if not exists public.admin_presence (
+  email        text primary key check (email = lower(email)),
+  display_name text check (display_name is null or char_length(display_name) <= 24),
+  city         text check (city is null or char_length(city) <= 40),
+  tz           text not null default 'WIB' check (tz in ('WIB', 'WITA', 'WIT')),
+  sholat_optin boolean not null default false,
+  avatar_style text check (avatar_style is null or avatar_style in ('pendek', 'panjang', 'hijab')),
+  shirt_color  text check (shirt_color is null or shirt_color ~ '^#[0-9A-Fa-f]{6}$'),
+  route        text check (route is null or char_length(route) <= 40),
+  state        text check (state is null or state in ('aktif', 'idle', 'offline')),
+  idle_since   timestamptz,
+  last_seen    timestamptz
+);
+-- last_seen memakai jam server, bukan jam perangkat.
+create or replace function public.admin_presence_touch() returns trigger language plpgsql as $$
+begin
+  if new.state is distinct from old.state or new.route is distinct from old.route or new.last_seen is distinct from old.last_seen or tg_op = 'INSERT' then
+    new.last_seen := now();
+  end if;
+  return new;
+end $$;
+drop trigger if exists admin_presence_touch on public.admin_presence;
+create trigger admin_presence_touch before insert or update on public.admin_presence
+  for each row execute function public.admin_presence_touch();
+alter table public.admin_presence enable row level security;
+drop policy if exists "authenticated read presence" on public.admin_presence;
+create policy "authenticated read presence" on public.admin_presence for select to authenticated using (true);
+drop policy if exists "own presence insert" on public.admin_presence;
+create policy "own presence insert" on public.admin_presence for insert to authenticated
+  with check (email = lower(auth.jwt() ->> 'email'));
+drop policy if exists "own presence update" on public.admin_presence;
+create policy "own presence update" on public.admin_presence for update to authenticated
+  using (email = lower(auth.jwt() ->> 'email')) with check (email = lower(auth.jwt() ->> 'email'));
+grant select, insert, update on public.admin_presence to authenticated;
+
+-- Super admin (uji coba): boleh membuka Kantor & Kelola staf. Tidak bisa dibaca dari luar.
+-- Tambah: insert into public.portal_super_admins(email) values ('nama@domain.com');
+create table if not exists public.portal_super_admins (
+  email      text primary key check (email = lower(email)),
+  created_at timestamptz not null default now()
+);
+alter table public.portal_super_admins enable row level security;
+revoke all on public.portal_super_admins from anon, authenticated;
+create or replace function public.is_super_admin()
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.portal_super_admins
+    where email = lower(coalesce(auth.jwt() ->> 'email', ''))
+  );
+$$;
+revoke all on function public.is_super_admin() from public, anon;
+grant execute on function public.is_super_admin() to authenticated;

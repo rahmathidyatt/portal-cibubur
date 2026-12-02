@@ -11,30 +11,43 @@ export interface AdminSession {
   email: string;
   /** Token Supabase; kosong pada mode demo lokal. */
   accessToken: string | null;
-  expiresAt: number; // epoch ms
+  /** Token pembaruan: sesi tetap aktif sampai admin menekan Keluar. */
+  refreshToken?: string | null;
+  expiresAt: number; // epoch ms (masa berlaku token akses)
 }
 
 export interface AuthService {
   readonly mode: 'supabase' | 'local';
+  /** Sesi tersimpan (bisa sudah lewat masa token aksesnya; perbarui dengan refresh). */
   getSession(): AdminSession | null;
   signIn(email: string, password: string): Promise<AdminSession>;
+  /** Perbarui token akses memakai token pembaruan. Gagal permanen → null (harus login ulang). */
+  refresh(session: AdminSession): Promise<AdminSession | null>;
   signOut(): Promise<void>;
 }
 
-const SESSION_KEY = 'portal-cibubur:admin-session';
+export const SESSION_KEY = 'portal-cibubur:admin-session';
 
 /** Akun demo, hanya berlaku saat Supabase belum disambungkan (data hanya di browser ini). */
 export const DEMO_ADMIN = { email: 'admin@demo.local', password: 'admin123' } as const;
 
+/** Sesi tetap dianggap ada selama punya token pembaruan (atau token akses masih berlaku). */
+export function isRestorable(session: AdminSession | null): session is AdminSession {
+  if (!session || typeof session.expiresAt !== 'number' || typeof session.email !== 'string') return false;
+  return Boolean(session.refreshToken) || session.expiresAt > Date.now();
+}
+
 function loadSession(): AdminSession | null {
   const session = readLocal<AdminSession | null>(SESSION_KEY, null);
-  if (!session || typeof session.expiresAt !== 'number' || session.expiresAt < Date.now()) {
-    return null;
-  }
-  return session;
+  return isRestorable(session) ? session : null;
+}
+
+function save(session: AdminSession | null): void {
+  writeLocal(SESSION_KEY, session);
 }
 
 function createLocalAuth(): AuthService {
+  const LONG = 365 * 24 * 60 * 60 * 1000;
   return {
     mode: 'local',
     getSession: loadSession,
@@ -42,73 +55,100 @@ function createLocalAuth(): AuthService {
       if (email.trim().toLowerCase() !== DEMO_ADMIN.email || password !== DEMO_ADMIN.password) {
         throw new Error('Email atau kata sandi salah.');
       }
-      const session: AdminSession = {
-        email: DEMO_ADMIN.email,
-        accessToken: null,
-        expiresAt: Date.now() + 8 * 60 * 60 * 1000
-      };
-      writeLocal(SESSION_KEY, session);
+      const session: AdminSession = { email: DEMO_ADMIN.email, accessToken: null, refreshToken: 'demo', expiresAt: Date.now() + LONG };
+      save(session);
       return session;
     },
+    async refresh(session) {
+      const next = { ...session, expiresAt: Date.now() + LONG };
+      save(next);
+      return next;
+    },
     async signOut() {
-      writeLocal(SESSION_KEY, null);
+      save(null);
     }
   };
 }
 
+interface TokenResponse {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  user?: { email?: string };
+}
+
 function createSupabaseAuth(config: SupabaseConfig): AuthService {
+  const isAdmin = async (accessToken: string) => {
+    const check = await supabaseFetch(config, 'rest/v1/rpc/is_portal_admin', {
+      method: 'POST',
+      accessToken,
+      body: '{}'
+    });
+    return (await check.json()) as boolean;
+  };
+  const logout = (accessToken: string) =>
+    // scope=local: hanya sesi ini; perangkat lain yang sedang masuk tidak ikut keluar.
+    supabaseFetch(config, 'auth/v1/logout?scope=local', { method: 'POST', accessToken }).catch(() => undefined);
+  const toSession = (data: TokenResponse, fallbackEmail: string): AdminSession => ({
+    email: data.user?.email ?? fallbackEmail,
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token,
+    // Dikurangi 1 menit agar token tidak kedaluwarsa di tengah permintaan.
+    expiresAt: Date.now() + (data.expires_in - 60) * 1000
+  });
+
   return {
     mode: 'supabase',
     getSession: loadSession,
     async signIn(email, password) {
+      let data: TokenResponse;
       try {
         const res = await supabaseFetch(config, 'auth/v1/token?grant_type=password', {
           method: 'POST',
           body: JSON.stringify({ email: email.trim(), password })
         });
-        const data = (await res.json()) as {
-          access_token: string;
-          expires_in: number;
-          user?: { email?: string };
-        };
-
-        // Akun harus terdaftar di tabel portal_admins agar boleh mengelola data.
-        const check = await supabaseFetch(config, 'rest/v1/rpc/is_portal_admin', {
-          method: 'POST',
-          accessToken: data.access_token,
-          body: '{}'
-        });
-        if (!((await check.json()) as boolean)) {
-          await supabaseFetch(config, 'auth/v1/logout', {
-            method: 'POST',
-            accessToken: data.access_token
-          }).catch(() => {});
-          throw new Error('Akun ini belum terdaftar sebagai admin portal.');
-        }
-        const session: AdminSession = {
-          email: data.user?.email ?? email.trim(),
-          accessToken: data.access_token,
-          // Dikurangi 1 menit agar token tidak kedaluwarsa di tengah permintaan.
-          expiresAt: Date.now() + (data.expires_in - 60) * 1000
-        };
-        writeLocal(SESSION_KEY, session);
-        return session;
+        data = (await res.json()) as TokenResponse;
       } catch (err) {
-        if (err instanceof SupabaseRequestError && err.status === 400) {
-          throw new Error('Email atau kata sandi salah.');
+        if (err instanceof SupabaseRequestError && err.status === 400) throw new Error('Email atau kata sandi salah.');
+        throw err;
+      }
+      // Akun harus terdaftar di tabel portal_admins agar boleh mengelola data.
+      if (!(await isAdmin(data.access_token))) {
+        await logout(data.access_token);
+        throw new Error('Akun ini belum terdaftar sebagai admin portal.');
+      }
+      const session = toSession(data, email.trim());
+      save(session);
+      return session;
+    },
+    async refresh(session) {
+      if (!session.refreshToken) return null;
+      // Tab lain mungkin sudah memperbarui sesi: pakai yang tersimpan bila lebih baru.
+      const stored = readLocal<AdminSession | null>(SESSION_KEY, null);
+      if (stored?.refreshToken && stored.refreshToken !== session.refreshToken && stored.expiresAt > Date.now() + 60_000) {
+        return stored;
+      }
+      try {
+        const res = await supabaseFetch(config, 'auth/v1/token?grant_type=refresh_token', {
+          method: 'POST',
+          body: JSON.stringify({ refresh_token: session.refreshToken })
+        });
+        const next = toSession((await res.json()) as TokenResponse, session.email);
+        save(next);
+        return next;
+      } catch (err) {
+        // 400/401: token pembaruan tidak berlaku lagi → harus login ulang. Gangguan jaringan → coba lagi nanti.
+        if (err instanceof SupabaseRequestError && (err.status === 400 || err.status === 401)) {
+          save(null);
+          return null;
         }
         throw err;
       }
     },
     async signOut() {
-      const session = loadSession();
-      writeLocal(SESSION_KEY, null);
-      if (session?.accessToken) {
-        await supabaseFetch(config, 'auth/v1/logout', {
-          method: 'POST',
-          accessToken: session.accessToken
-        }).catch(() => {});
-      }
+      const session = readLocal<AdminSession | null>(SESSION_KEY, null);
+      save(null);
+      if (session?.accessToken) await logout(session.accessToken);
     }
   };
 }

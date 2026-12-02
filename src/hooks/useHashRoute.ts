@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FEATURES } from '../data/features';
 
-export type PortalRoute = 'beranda' | 'dealing-room' | 'floortime' | 'staf-floor-time' | 'staf-nota' | 'staf-statistik' | 'staf-jingle' | 'staf-ulang-tahun' | 'staf-training' | 'staf-medpro' | 'staf-minbur' | 'staf-bright-day' | 'staf-bright-day-hadir' | 'staf-closing' | 'staf-wof' | 'staf-training-tracking' | 'staf-closing-rekap' | 'staf-medpro-rekap' | 'staf-bc' | 'staf-closing-reward' | 'staf-medpro-input' | 'staf-gemini' | 'staf-foto-pa' | 'staf-stiker' | 'notes' | 'studio';
+export type PortalRoute = 'beranda' | 'dealing-room' | 'floortime' | 'staf-floor-time' | 'staf-nota' | 'staf-statistik' | 'staf-jingle' | 'staf-ulang-tahun' | 'staf-training' | 'staf-medpro' | 'staf-minbur' | 'staf-bright-day' | 'staf-bright-day-hadir' | 'staf-closing' | 'staf-wof' | 'staf-training-tracking' | 'staf-closing-rekap' | 'staf-medpro-rekap' | 'staf-bc' | 'staf-closing-reward' | 'staf-medpro-input' | 'staf-gemini' | 'staf-foto-pa' | 'staf-stiker' | 'staf-kantor' | 'staf-kelola-staf' | 'notes' | 'studio';
 
 const PAGE_ROUTES: PortalRoute[] = [
   ...(FEATURES.dealingRoom ? (['dealing-room'] as PortalRoute[]) : []),
@@ -27,6 +27,8 @@ const PAGE_ROUTES: PortalRoute[] = [
   'staf-gemini',
   'staf-foto-pa',
   'staf-stiker',
+  'staf-kantor',
+  'staf-kelola-staf',
   'notes',
   'studio'
 ];

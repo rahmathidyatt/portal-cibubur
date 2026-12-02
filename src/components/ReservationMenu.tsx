@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Calendar, Users, CalendarRange, Receipt, TrendingUp, Music, Cake, GraduationCap, Flag, MessageCircle, ClipboardCheck, Trophy, Gift, FileSearch, CalendarClock, ScanLine, Sparkles, ImagePlus, Tag } from 'lucide-react';
+import { ChevronDown, Calendar, Users, CalendarRange, Receipt, TrendingUp, Music, Cake, GraduationCap, Flag, MessageCircle, ClipboardCheck, Trophy, Gift, FileSearch, CalendarClock, ScanLine, Sparkles, ImagePlus, Tag, Building2, UserCog } from 'lucide-react';
 import type { PortalRoute } from '../hooks/useHashRoute';
 
 import { FEATURES } from '../data/features';
@@ -33,6 +33,25 @@ export const STAFF_LINKS = [
     label: 'Statistik portal',
     hint: 'Kunjungan, jam ramai & perangkat',
     Icon: TrendingUp
+  },
+  {
+    group: 'Ringkasan',
+    href: '#staf-kantor',
+    route: 'staf-kantor' as PortalRoute,
+    label: 'Kantor',
+    hint: 'Denah kantor & siapa di mana',
+    Icon: Building2,
+    /** Hanya tampil untuk super admin (uji coba). */
+    superOnly: true
+  },
+  {
+    group: 'Ringkasan',
+    href: '#staf-kelola-staf',
+    route: 'staf-kelola-staf' as PortalRoute,
+    label: 'Kelola staf',
+    hint: 'Daftarkan & kelola akun admin',
+    Icon: UserCog,
+    superOnly: true
   },
   {
     group: 'Ringkasan',

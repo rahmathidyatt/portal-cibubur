@@ -250,3 +250,103 @@ html.a11y-links a {
   border-radius: 4px;
   background-color: rgba(250, 204, 21, 0.25);
 }
+
+/* ===== Kantor (denah pixel art) ===== */
+.kantor-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.kantor-wrap {
+  container-type: inline-size;
+}
+/* Label ikut mengecil bersama denah agar muat tanpa geser kanan-kiri */
+.kantor-map {
+  font-size: min(10px, calc(100cqw / 98));
+}
+.kantor-tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  font: 700 1em/1 ui-sans-serif, system-ui, sans-serif;
+  background: #0f172a;
+  color: #fff;
+  padding: 0.3em 0.6em;
+  border-radius: 5px;
+  white-space: nowrap;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+}
+.kantor-tag::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -0.3em;
+  margin-left: -0.3em;
+  border: 0.3em solid transparent;
+  border-bottom: 0;
+  border-top-color: #0f172a;
+}
+.kantor-tag.me {
+  background: #f5b800;
+  color: #2a1a08;
+}
+.kantor-tag.me::after {
+  border-top-color: #f5b800;
+}
+.kantor-dl {
+  position: absolute;
+  transform: translate(-50%, 0);
+  font: 700 0.9em/1 ui-sans-serif, system-ui, sans-serif;
+  background: rgba(255, 255, 255, 0.92);
+  color: #475569;
+  padding: 0.3em 0.6em;
+  border-radius: 5px;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.12);
+  pointer-events: auto;
+  cursor: default;
+  transition: background 0.3s, color 0.3s;
+}
+.kantor-dl.on {
+  background: #f5b800;
+  color: #2a1a08;
+  box-shadow: 0 0 0 1px #d99a00, 0 0 10px rgba(245, 184, 0, 0.55);
+}
+.kantor-dl.res {
+  background: rgba(255, 255, 255, 0.55);
+  color: #94a3b8;
+  box-shadow: 0 0 0 1px rgba(148, 163, 184, 0.5);
+}
+.kantor-zl {
+  position: absolute;
+  font: 800 0.9em/1 ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 0.3em 0.6em;
+  border-radius: 4px;
+  color: #fff;
+  white-space: nowrap;
+}
+.kantor-rl {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font: 800 0.9em/1 ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #334155;
+  background: rgba(255, 255, 255, 0.78);
+  padding: 0.3em 0.6em;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.kantor-rl.dark {
+  background: rgba(15, 23, 42, 0.72);
+  color: #fff;
+}
+.kantor-rl.busy {
+  background: #dc2626;
+  color: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kantor-dl {
+    transition: none;
+  }
+}

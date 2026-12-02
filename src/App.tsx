@@ -51,6 +51,8 @@ const BcSchedulePage = lazy(() => import('./features/bc/BcSchedulePage').then((m
 // Jingle hanya untuk admin (diputar selama jam kerja); pengunjung tidak memuatnya sama sekali.
 const JinglePlayer = lazy(() => import('./components/JinglePlayer').then((m) => ({ default: m.JinglePlayer })));
 const FotoPaPage = lazy(() => import('./features/fotopa/FotoPaPage').then((m) => ({ default: m.FotoPaPage })));
+const KelolaStafPage = lazy(() => import('./features/kantor/KelolaStafPage').then((m) => ({ default: m.KelolaStafPage })));
+const KantorPage = lazy(() => import('./features/kantor/KantorPage').then((m) => ({ default: m.KantorPage })));
 const StikerNamaPage = lazy(() => import('./features/stiker/StikerNamaPage').then((m) => ({ default: m.StikerNamaPage })));
 const StudioPage = lazy(() => import('./features/studio/StudioPage').then((m) => ({ default: m.StudioPage })));
 const NotesPage = lazy(() => import('./features/notes/NotesPage').then((m) => ({ default: m.NotesPage })));
@@ -409,6 +411,10 @@ function StaffPage({ route }: { route: PortalRoute }) {
       return <FotoPaPage />;
     case 'staf-stiker':
       return <StikerNamaPage />;
+    case 'staf-kantor':
+      return <KantorPage />;
+    case 'staf-kelola-staf':
+      return <KelolaStafPage />;
     case 'staf-bright-day':
       return <BrightDayPage />;
     case 'staf-bright-day-hadir':

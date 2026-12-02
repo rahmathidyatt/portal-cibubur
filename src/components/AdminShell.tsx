@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Flag, Trophy, CalendarCheck, ChevronDown, GraduationCap, TrendingUp, ChevronLeft, ChevronRight, ShieldCheck } from 'lucide-react';
 import type { PortalRoute } from '../hooks/useHashRoute';
 import { STAFF_LINKS } from './ReservationMenu';
+import { useIsSuperAdmin } from '../features/kantor/superAdmin';
+import { usePresenceHeartbeat } from '../features/kantor/usePresenceHeartbeat';
+import { ProfilKantorDialog } from '../features/kantor/ProfilKantorDialog';
 
 interface AdminShellProps {
   route: PortalRoute;
@@ -106,6 +109,12 @@ function readCollapsed(): boolean {
 
 /** Tata letak area admin: sidebar di desktop (bisa disembunyikan), tab menu geser di HP. */
 export const AdminShell: React.FC<AdminShellProps> = ({ route, email, children }) => {
+  // Kehadiran untuk halaman Kantor: dikirim dari semua halaman admin.
+  usePresenceHeartbeat(route);
+  const [profileOpen, setProfileOpen] = useState(false);
+  // Menu khusus super admin (mis. Kantor) disembunyikan dari admin lain.
+  const superAdmin = useIsSuperAdmin() === true;
+  const links = STAFF_LINKS.filter((l) => !('superOnly' in l && l.superOnly) || superAdmin);
   const [collapsed, setCollapsedState] = useState<boolean>(readCollapsed);
   const [openParents, setOpenParents] = useState<Set<string>>(new Set());
   const toggleParent = (name: string) =>
@@ -161,20 +170,25 @@ export const AdminShell: React.FC<AdminShellProps> = ({ route, email, children }
           Area admin
         </p>
         {email && (
-          <p className="mt-2 truncate text-xs text-slate-500" title={email}>
+          <button
+            type="button"
+            onClick={() => setProfileOpen(true)}
+            title="Profil kantor"
+            className="mt-2 block max-w-full truncate text-left text-xs text-slate-500 underline decoration-dotted underline-offset-2 hover:text-slate-950 cursor-pointer"
+          >
             {email}
-          </p>
+          </button>
         )}
       </div>
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
         {GROUPS.map((group) => (
           <div key={group}>
             <p className="px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">{group}</p>
-            {!STAFF_LINKS.some((l) => l.group === group) && (
+            {!links.some((l) => l.group === group) && (
               <p className="px-2 py-1 text-xs text-slate-400">Belum ada menu</p>
             )}
             <ul className="space-y-0.5">
-              {STAFF_LINKS.filter((l) => l.group === group).map((link, i, list) => {
+              {links.filter((l) => l.group === group).map((link, i, list) => {
                 if (!link.parent) return <SidebarLink key={link.href} link={link} route={route} />;
                 if (list.findIndex((l) => l.parent === link.parent) !== i) return null;
                 const children = list.filter((l) => l.parent === link.parent);
@@ -217,7 +231,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ route, email, children }
       aria-label="Menu admin"
       className="lg:hidden sticky top-[57px] z-30 flex gap-1.5 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2"
     >
-      {STAFF_LINKS.map(({ href, route: r, label: base, parent, Icon }) => {
+      {links.map(({ href, route: r, label: base, parent, Icon }) => {
         const label = parent ? `${parent} · ${base}` : base;
         const active = r === route;
         return (
@@ -240,6 +254,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ route, email, children }
       <BackupReminder />
       {children}
     </div>
+    <ProfilKantorDialog open={profileOpen} onClose={() => setProfileOpen(false)} />
   </div>
   );
 };
