@@ -1113,3 +1113,113 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.is_super_admin() from public, anon;
 grant execute on function public.is_super_admin() to authenticated;
+
+-- Catatan menu yang dikerjakan admin di luar jam kerja (sebelum 08.00 / mulai 17.00 waktu setempat).
+-- Diisi hanya lewat log_admin_activity() dari heartbeat; dibaca super admin di halaman Kantor; disimpan 3 bulan.
+create table if not exists public.admin_activity_log (
+  id         bigint generated always as identity primary key,
+  email      text not null check (email = lower(email)),
+  menu       text not null check (char_length(menu) <= 40),
+  tz         text not null default 'WIB' check (tz in ('WIB', 'WITA', 'WIT')),
+  started_at timestamptz not null default now(),
+  ended_at   timestamptz not null default now()
+);
+create index if not exists admin_activity_log_email_idx on public.admin_activity_log (email, ended_at desc);
+create index if not exists admin_activity_log_started_idx on public.admin_activity_log (started_at desc);
+alter table public.admin_activity_log enable row level security;
+revoke all on public.admin_activity_log from anon, authenticated;
+grant select on public.admin_activity_log to authenticated;
+drop policy if exists "super admin read activity" on public.admin_activity_log;
+create policy "super admin read activity" on public.admin_activity_log for select to authenticated using (public.is_super_admin());
+
+create or replace function public.log_admin_activity(p_menu text)
+returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  v_tz    text;
+  v_local timestamp;
+  v_min   int;
+  v_last  public.admin_activity_log%rowtype;
+begin
+  if v_email = '' or not public.is_portal_admin() or p_menu is null or char_length(p_menu) > 40 then
+    return;
+  end if;
+  select coalesce(tz, 'WIB') into v_tz from public.admin_presence where email = v_email;
+  v_tz := coalesce(v_tz, 'WIB');
+  v_local := now() at time zone case v_tz when 'WITA' then 'Asia/Makassar' when 'WIT' then 'Asia/Jayapura' else 'Asia/Jakarta' end;
+  v_min := extract(hour from v_local)::int * 60 + extract(minute from v_local)::int;
+  if v_min >= 8 * 60 and v_min < 17 * 60 then
+    return; -- jam kerja: tidak dicatat
+  end if;
+  delete from public.admin_activity_log where started_at < now() - interval '3 months';
+  select * into v_last from public.admin_activity_log where email = v_email order by ended_at desc limit 1;
+  if found and v_last.menu = p_menu and v_last.ended_at >= now() - interval '2 minutes' then
+    update public.admin_activity_log set ended_at = now() where id = v_last.id;
+  else
+    insert into public.admin_activity_log (email, menu, tz) values (v_email, p_menu, v_tz);
+  end if;
+end $$;
+revoke all on function public.log_admin_activity(text) from public, anon;
+grant execute on function public.log_admin_activity(text) to authenticated;
+
+-- Peran akun admin: staf = semua menu; messenger = hanya menu Messenger (Nota Smart Messenger).
+-- Diatur super admin di halaman Kelola staf (fungsi kelola-staf).
+alter table public.portal_admins add column if not exists role text not null default 'staf';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'portal_admins_role_check') then
+    alter table public.portal_admins add constraint portal_admins_role_check check (role in ('staf', 'messenger'));
+  end if;
+end $$;
+create or replace function public.my_portal_role()
+returns text
+language sql stable security definer set search_path = public as $$
+  select role from public.portal_admins where email = lower(coalesce(auth.jwt() ->> 'email', ''));
+$$;
+revoke all on function public.my_portal_role() from public, anon;
+grant execute on function public.my_portal_role() to authenticated;
+
+-- Order Smart Messenger dari Google Form "FORM ORDER SMART MESSENGER HUB CIBUBUR".
+-- Diisi oleh fungsi order-masuk (dipanggil Apps Script di sheet jawaban), dibaca admin & messenger di Nota SM.
+create table if not exists public.messenger_orders (
+  id              bigint generated always as identity primary key,
+  response_key    text not null unique,          -- timestamp form + email: mencegah order ganda
+  submitted_at    timestamptz not null,
+  email           text,
+  agent           text not null default '',
+  unit            text not null default '',
+  work_date       date,
+  address         text not null default '',
+  task            text not null default '',
+  task_other      text,
+  owner_confirmed text,
+  status          text not null default 'belum' check (status in ('belum', 'proses', 'selesai')),
+  status_by       text,
+  status_at       timestamptz,
+  created_at      timestamptz not null default now()
+);
+create index if not exists messenger_orders_status_idx on public.messenger_orders (status, submitted_at desc);
+alter table public.messenger_orders enable row level security;
+revoke all on public.messenger_orders from anon, authenticated;
+grant select on public.messenger_orders to authenticated;
+drop policy if exists "admin read messenger orders" on public.messenger_orders;
+create policy "admin read messenger orders" on public.messenger_orders for select to authenticated using (public.is_portal_admin());
+
+-- Ubah status (belum / proses / selesai) + catat siapa & kapan.
+create or replace function public.set_messenger_order_status(p_id bigint, p_status text)
+returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_portal_admin() then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  if p_status not in ('belum', 'proses', 'selesai') then
+    raise exception 'status' using errcode = '22023';
+  end if;
+  update public.messenger_orders
+     set status = p_status, status_by = lower(auth.jwt() ->> 'email'), status_at = now()
+   where id = p_id;
+end $$;
+revoke all on function public.set_messenger_order_status(bigint, text) from public, anon;
+grant execute on function public.set_messenger_order_status(bigint, text) to authenticated;

@@ -3,7 +3,7 @@ import { Copy, KeyRound, Loader2, UserPlus } from 'lucide-react';
 import { useAdmin } from '../../hooks/useAdmin';
 import { ConfirmCancelButton } from '../../components/ConfirmCancelButton';
 import { useIsSuperAdmin } from './superAdmin';
-import { createStaff, generatePassword, listStaff, updateStaff, type StaffAccount, type StaffAction } from './staffStore';
+import { createStaff, generatePassword, listStaff, ROLE_LABEL, setStaffRole, updateStaff, type StaffAccount, type StaffAction, type StaffRole } from './staffStore';
 
 const card = 'rounded-2xl bg-white p-5 ring-1 ring-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)]';
 const input =
@@ -25,6 +25,7 @@ export const KelolaStafPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState(() => generatePassword());
+  const [role, setRole] = useState<StaffRole>('staf');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [credential, setCredential] = useState<{ email: string; password: string; reset: boolean } | null>(null);
@@ -72,11 +73,12 @@ export const KelolaStafPage: React.FC = () => {
     e.preventDefault();
     const target = email.trim().toLowerCase();
     void run('create', async () => {
-      await createStaff(target, password, auth);
+      await createStaff(target, password, auth, role);
       setCredential({ email: target, password, reset: false });
       setCopied(false);
       setEmail('');
       setPassword(generatePassword());
+      setRole('staf');
     });
   };
 
@@ -129,6 +131,17 @@ export const KelolaStafPage: React.FC = () => {
               </span>
               <span className="mt-1 block font-normal text-slate-500">Minimal 8 karakter. Berikan ke staf setelah akun dibuat.</span>
             </label>
+            <label className="block text-xs font-semibold text-slate-700">
+              Peran
+              <select className={`${input} mt-1 bg-white`} value={role} onChange={(e) => setRole(e.target.value as StaffRole)}>
+                {(Object.keys(ROLE_LABEL) as StaffRole[]).map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABEL[r]}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block font-normal text-slate-500">Operasional & finance pakai Staf. Messenger langsung masuk ke Nota Smart Messenger tanpa menu lain.</span>
+            </label>
             <button type="submit" disabled={busy !== null || !email.trim() || password.length < 8} className={`${btn} w-full bg-slate-950 text-white hover:bg-slate-800`}>
               {busy === 'create' ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
               Daftarkan
@@ -163,6 +176,7 @@ export const KelolaStafPage: React.FC = () => {
                         <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                           {s.me && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-800">Anda</span>}
                           {s.super_admin && <span className="rounded bg-slate-900 px-1.5 py-0.5 font-bold text-white">Super admin</span>}
+                          {s.role === 'messenger' && <span className="rounded bg-orange-100 px-1.5 py-0.5 font-bold text-orange-800">Messenger</span>}
                           {s.disabled ? (
                             <span className="rounded bg-red-50 px-1.5 py-0.5 font-bold text-red-700">Nonaktif</span>
                           ) : (
@@ -173,6 +187,16 @@ export const KelolaStafPage: React.FC = () => {
                       </span>
                       {!locked && (
                         <span className="flex flex-wrap items-center gap-1.5">
+                          <select
+                            aria-label={`Peran ${s.email}`}
+                            disabled={busy !== null}
+                            value={s.role}
+                            onChange={(e) => void run(`${s.id}:role`, () => setStaffRole(s.id, e.target.value as StaffRole, auth))}
+                            className="cursor-pointer rounded-lg bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-300 hover:ring-amber-400"
+                          >
+                            <option value="staf">Staf</option>
+                            <option value="messenger">Messenger</option>
+                          </select>
                           <button
                             type="button"
                             disabled={busy !== null}

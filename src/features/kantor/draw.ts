@@ -339,6 +339,44 @@ function prop(kind: string, px: number, py: number, t: number) {
       R(x + 5, y + 4, 1, 1, K);
       R(x + 3, y + 6, 3, 1, '#f4a3b4');
       break;
+    case 'map':
+      R(x + 1, y + 2, 8, 7, '#fef3c7');
+      R(x + 3, y + 2, 1, 7, '#d6b98c');
+      R(x + 6, y + 2, 1, 7, '#d6b98c');
+      R(x + 4, y + 4, 2, 2, '#ef4444');
+      R(x + 4, y + 6, 1, 1, '#b91c1c');
+      break;
+    case 'keys':
+      R(x + 1, y + 3, 4, 4, Y);
+      R(x + 2, y + 4, 2, 2, '#f4efe6');
+      R(x + 5, y + 5, 4, 1, YD);
+      R(x + 7, y + 6, 1, 2, YD);
+      R(x + 8, y + 6, 1, 1, YD);
+      break;
+    case 'mail':
+      R(x + 1, y + 3, 8, 6, '#fff');
+      R(x + 1, y + 3, 8, 1, '#cbd5e1');
+      R(x + 2, y + 4, 1, 1, '#94a3b8');
+      R(x + 3, y + 5, 1, 1, '#94a3b8');
+      R(x + 4, y + 6, 2, 1, '#94a3b8');
+      R(x + 6, y + 5, 1, 1, '#94a3b8');
+      R(x + 7, y + 4, 1, 1, '#94a3b8');
+      R(x + 6, y + 7, 2, 1, Y);
+      break;
+    case 'flyer':
+      R(x + 2, y + 1, 6, 9, Y);
+      R(x + 3, y + 2, 4, 3, '#fff');
+      R(x + 3, y + 6, 4, 1, K);
+      R(x + 3, y + 8, 3, 1, K);
+      R(x + 1, y + 2, 1, 7, YD);
+      break;
+    case 'banner':
+      R(x + 1, y + 1, 7, 7, Y);
+      R(x + 2, y + 2, 5, 2, K);
+      R(x + 2, y + 5, 4, 1, '#fff');
+      R(x + 4, y + 8, 1, 2, '#475569');
+      R(x + 2, y + 10, 5, 1, '#475569');
+      break;
     case 'calc':
       R(x + 2, y + 2, 6, 8, '#64748b');
       R(x + 3, y + 3, 4, 2, '#a7f3d0');

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Calendar, Users, CalendarRange, Receipt, TrendingUp, Music, Cake, GraduationCap, Flag, MessageCircle, ClipboardCheck, Trophy, Gift, FileSearch, CalendarClock, ScanLine, Sparkles, ImagePlus, Tag, Building2, UserCog } from 'lucide-react';
+import { ChevronDown, Calendar, Users, CalendarRange, Receipt, TrendingUp, Music, Cake, GraduationCap, Flag, MessageCircle, ClipboardCheck, Trophy, Gift, FileSearch, CalendarClock, ScanLine, Sparkles, ImagePlus, Tag, Building2, UserCog, Mail, LayoutTemplate, FileSpreadsheet } from 'lucide-react';
 import type { PortalRoute } from '../hooks/useHashRoute';
 
 import { FEATURES } from '../data/features';
@@ -200,6 +200,40 @@ export const STAFF_LINKS = [
     label: 'Stiker Nama',
     hint: 'PDF F4 siap cetak, 41 stiker',
     Icon: Tag
+  },
+  {
+    group: 'Operasional',
+    href: '#staf-surat-layanan',
+    route: 'staf-surat-layanan' as PortalRoute,
+    label: 'Surat Layanan',
+    hint: 'Surat perkenalan layanan Brighton',
+    Icon: Mail
+  },
+  {
+    group: 'Operasional',
+    href: '#staf-flyer',
+    route: 'staf-flyer' as PortalRoute,
+    label: 'Flyer Agen',
+    hint: '12 desain flyer terisi otomatis',
+    Icon: LayoutTemplate
+  },
+  {
+    group: 'Operasional',
+    parent: 'Banner',
+    href: '#staf-laporan-banner',
+    route: 'staf-laporan-banner' as PortalRoute,
+    label: 'Banner',
+    hint: 'Excel request banner → PDF cek stok',
+    Icon: FileSpreadsheet
+  },
+  {
+    group: 'Operasional',
+    parent: 'Banner',
+    href: '#staf-banner-unit',
+    route: 'staf-banner-unit' as PortalRoute,
+    label: 'Banner Unit',
+    hint: 'Report banner per bisnis unit',
+    Icon: Building2
   },
 
   {

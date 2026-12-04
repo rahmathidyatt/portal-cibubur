@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAdmin } from '../../hooks/useAdmin';
+import { activityLabel, durationMin, formatDuration, groupByDate, type ActivityRow } from './activityLog';
+import { listActivity } from './activityStore';
 import { drawBackground, drawFrame, tagTop } from './draw';
 import { Office, type Person } from './engine';
 import { GROUP_COLOR, MENU_BY_ID } from './menus';
@@ -7,9 +9,13 @@ import { T, buildOffice } from './office';
 import { loadPrayerTimes } from './prayerStore';
 import { listPresence } from './presenceStore';
 import { useIsSuperAdmin } from './superAdmin';
-import { FALLBACK_PRAYER, formatClock, localDate, localMinutes, phaseAt, type PrayerTimes } from './time';
+import { FALLBACK_PRAYER, formatClock, localDate, localMinutes, type PrayerTimes } from './time';
 
 const POLL_MS = 10_000;
+const LOG_POLL_MS = 60_000;
+
+const DAY_FMT = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const clockOf = (iso: string, tz: ActivityRow['tz']) => formatClock(localMinutes(Date.parse(iso), tz));
 
 interface ListItem {
   id: string;
@@ -42,8 +48,8 @@ export const KantorPage: React.FC = () => {
   const prayers = useRef(new Map<string, PrayerTimes>());
   const [ids, setIds] = useState<string[]>([]);
   const [list, setList] = useState<ListItem[]>([]);
-  const [closed, setClosed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [logs, setLogs] = useState<ActivityRow[] | null>(null);
   const [tip, setTip] = useState<{ x: number; y: number; title: string; sub: string } | null>(null);
 
   // Kehadiran: baca tabel setiap 10 detik.
@@ -86,6 +92,24 @@ export const KantorPage: React.FC = () => {
       window.clearInterval(timer);
     };
   }, [allowed, auth, email, office]);
+
+  // Catatan di luar jam kerja (super admin): baca tiap menit.
+  useEffect(() => {
+    if (!allowed) return;
+    let alive = true;
+    const load = () =>
+      listActivity(auth)
+        .then((rows) => alive && setLogs(rows))
+        .catch(() => alive && setLogs((prev) => prev ?? []));
+    void load();
+    const timer = window.setInterval(() => void load(), LOG_POLL_MS);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [allowed, auth]);
+
+  const nameOf = (em: string) => office.people.get(em)?.name ?? em.split('@')[0];
 
   // Animasi: gerak avatar + gambar denah + posisi label.
   useEffect(() => {
@@ -162,7 +186,6 @@ export const KantorPage: React.FC = () => {
           me: p.me
         }))
       );
-      setClosed(people.every((p) => phaseAt(localMinutes(now, p.tz), p.sholat, office.prayerFor(p.city)) === 'tutup'));
     };
     update();
     const timer = window.setInterval(update, 1000);
@@ -257,14 +280,6 @@ export const KantorPage: React.FC = () => {
                   );
                 })}
               </div>
-              {closed && (
-                <div className="absolute inset-0 grid place-items-center bg-slate-950/55 text-center text-[15px] font-bold text-white">
-                  <div>
-                    Di luar jam kantor
-                    <small className="mt-1 block text-xs font-medium text-slate-300">Ruangan kembali ramai saat jam kerja (08.00–17.00 waktu setempat).</small>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
 
@@ -289,6 +304,35 @@ export const KantorPage: React.FC = () => {
               </div>
             ))}
           </div>
+          )}
+        </div>
+
+        <div className="mt-4 overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)] ring-1 ring-slate-200">
+          <h2 className="border-b border-slate-100 px-4 py-3 text-sm font-bold text-slate-950">Catatan di luar jam kerja</h2>
+          {logs === null ? (
+            <p className="px-4 py-3 text-sm text-slate-500">Memuat…</p>
+          ) : logs.length === 0 ? (
+            <p className="px-4 py-3 text-sm text-slate-500">Belum ada catatan.</p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {groupByDate(logs).map((g) => (
+                <div key={g.date} className="px-4 py-3">
+                  <p className="mb-1.5 text-xs font-bold text-slate-500">{DAY_FMT.format(new Date(`${g.date}T00:00:00Z`))}</p>
+                  <ul className="grid gap-1">
+                    {g.rows.map((r) => (
+                      <li key={r.id} className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
+                        <b className="font-semibold text-slate-900">{nameOf(r.email)}</b>
+                        <span className="text-slate-600">{activityLabel(r.menu)}</span>
+                        <span className="ml-auto tabular-nums text-slate-500">
+                          {clockOf(r.started_at, r.tz)}
+                          {clockOf(r.ended_at, r.tz) !== clockOf(r.started_at, r.tz) && `–${clockOf(r.ended_at, r.tz)}`} {r.tz} · {formatDuration(durationMin(r))}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </div>

@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useAdmin } from '../../hooks/useAdmin';
+import { activityMenuOf } from './activityLog';
+import { logActivity } from './activityStore';
 import { heartbeatState } from './presence';
 import { sendHeartbeat } from './presenceStore';
 
@@ -8,6 +10,7 @@ const INTERVAL_MS = 30_000;
 /**
  * Kirim status kehadiran admin setiap 30 detik dan setiap pindah menu.
  * Tab tidak aktif ≥ 3 menit → idle (dengan waktu mulai), tab aktif lagi → aktif.
+ * Di luar jam kerja, menu yang dibuka ikut dicatat (lihat activityStore).
  * Dipasang sekali di AdminShell.
  */
 export function usePresenceHeartbeat(route: string): void {
@@ -22,7 +25,10 @@ export function usePresenceHeartbeat(route: string): void {
     const beat = () => {
       const { route: r, auth: a } = latest.current;
       if (!a.isAdmin) return;
-      void sendHeartbeat(email, { route: r, ...heartbeatState(hiddenSince.current, Date.now()) }, a).catch(() => undefined);
+      const hb = heartbeatState(hiddenSince.current, Date.now());
+      void sendHeartbeat(email, { route: r, ...hb }, a).catch(() => undefined);
+      // Di luar jam kerja: catat menu yang sedang dikerjakan (hanya saat aktif).
+      if (hb.state === 'aktif') void logActivity(email, activityMenuOf(r), a).catch(() => undefined);
     };
     const onVisibility = () => {
       if (document.hidden) hiddenSince.current = hiddenSince.current ?? Date.now();
@@ -43,7 +49,9 @@ export function usePresenceHeartbeat(route: string): void {
   // Pindah menu → langsung kirim, supaya avatar segera pindah meja.
   useEffect(() => {
     if (!email || !auth.isAdmin) return;
-    void sendHeartbeat(email, { route, ...heartbeatState(hiddenSince.current, Date.now()) }, auth).catch(() => undefined);
+    const hb = heartbeatState(hiddenSince.current, Date.now());
+    void sendHeartbeat(email, { route, ...hb }, auth).catch(() => undefined);
+    if (hb.state === 'aktif') void logActivity(email, activityMenuOf(route), auth).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route, email]);
 }

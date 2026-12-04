@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Flag, Trophy, CalendarCheck, ChevronDown, GraduationCap, TrendingUp, ChevronLeft, ChevronRight, ShieldCheck } from 'lucide-react';
+import { Flag, Trophy, CalendarCheck, ChevronDown, GraduationCap, TrendingUp, ChevronLeft, ChevronRight, ShieldCheck, FileSpreadsheet } from 'lucide-react';
 import type { PortalRoute } from '../hooks/useHashRoute';
 import { STAFF_LINKS } from './ReservationMenu';
 import { useIsSuperAdmin } from '../features/kantor/superAdmin';
+import { useMyRole } from '../features/kantor/role';
+import { useOrders } from '../features/nota/orderStore';
 import { usePresenceHeartbeat } from '../features/kantor/usePresenceHeartbeat';
 import { ProfilKantorDialog } from '../features/kantor/ProfilKantorDialog';
 
@@ -23,7 +25,8 @@ const PARENT_ICONS: Record<string, React.FC<{ className?: string }>> = {
   'Training Brighton': GraduationCap,
   Analisis: TrendingUp,
   Closing: Trophy,
-  'Nota Medpro': Flag
+  'Nota Medpro': Flag,
+  Banner: FileSpreadsheet
 };
 
 const ParentIcon: React.FC<{ name: string; className?: string }> = ({ name, className }) => {
@@ -31,7 +34,23 @@ const ParentIcon: React.FC<{ name: string; className?: string }> = ({ name, clas
   return <Icon className={className} aria-hidden="true" />;
 };
 
-const SidebarLink: React.FC<{ link: StaffLink; route: PortalRoute }> = ({ link, route }) => {
+/** Angka merah: jumlah order Smart Messenger yang belum dikerjakan. */
+const Badge: React.FC<{ count: number }> = ({ count }) =>
+  count > 0 ? (
+    <span
+      aria-label={`${count} order belum dikerjakan`}
+      className="ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-none text-white"
+    >
+      {count > 99 ? '99+' : count}
+    </span>
+  ) : null;
+
+const useBadges = (): Partial<Record<PortalRoute, number>> => {
+  const orders = useOrders();
+  return { 'staf-nota': orders ? orders.filter((o) => o.status === 'belum').length : 0 };
+};
+
+const SidebarLink: React.FC<{ link: StaffLink; route: PortalRoute; badge?: number }> = ({ link, route, badge = 0 }) => {
   const { href, route: r, label, hint, Icon } = link;
   const active = r === route;
   return (
@@ -47,10 +66,11 @@ const SidebarLink: React.FC<{ link: StaffLink; route: PortalRoute }> = ({ link, 
           className={`mt-0.5 h-4 w-4 shrink-0 ${active ? 'text-amber-400' : 'text-slate-400 group-hover:text-amber-600'}`}
           aria-hidden="true"
         />
-        <span className="min-w-0">
+        <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">{label}</span>
           <span className={`block truncate text-[11px] ${active ? 'text-slate-300' : 'text-slate-500'}`}>{hint}</span>
         </span>
+        <Badge count={badge} />
       </a>
     </li>
   );
@@ -114,7 +134,10 @@ export const AdminShell: React.FC<AdminShellProps> = ({ route, email, children }
   const [profileOpen, setProfileOpen] = useState(false);
   // Menu khusus super admin (mis. Kantor) disembunyikan dari admin lain.
   const superAdmin = useIsSuperAdmin() === true;
-  const links = STAFF_LINKS.filter((l) => !('superOnly' in l && l.superOnly) || superAdmin);
+  // Peran Messenger hanya melihat grup Messenger; menu lain disembunyikan sampai peran diketahui.
+  const role = useMyRole();
+  const badges = useBadges();
+  const links = STAFF_LINKS.filter((l) => (role === 'messenger' ? l.group === 'Messenger' : role !== null && (!('superOnly' in l && l.superOnly) || superAdmin)));
   const [collapsed, setCollapsedState] = useState<boolean>(readCollapsed);
   const [openParents, setOpenParents] = useState<Set<string>>(new Set());
   const toggleParent = (name: string) =>
@@ -181,7 +204,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ route, email, children }
         )}
       </div>
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-        {GROUPS.map((group) => (
+        {GROUPS.filter((g) => role !== 'messenger' || links.some((l) => l.group === g)).map((group) => (
           <div key={group}>
             <p className="px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">{group}</p>
             {!links.some((l) => l.group === group) && (
@@ -189,7 +212,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ route, email, children }
             )}
             <ul className="space-y-0.5">
               {links.filter((l) => l.group === group).map((link, i, list) => {
-                if (!link.parent) return <SidebarLink key={link.href} link={link} route={route} />;
+                if (!link.parent) return <SidebarLink key={link.href} link={link} route={route} badge={badges[link.route]} />;
                 if (list.findIndex((l) => l.parent === link.parent) !== i) return null;
                 const children = list.filter((l) => l.parent === link.parent);
                 const childActive = children.some((c) => c.route === route);
@@ -214,7 +237,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ route, email, children }
                     {open && (
                       <ul className="ml-4 mt-0.5 space-y-0.5 border-l border-slate-200 pl-2">
                         {children.map((c) => (
-                          <SidebarLink key={c.href} link={c} route={route} />
+                          <SidebarLink key={c.href} link={c} route={route} badge={badges[c.route]} />
                         ))}
                       </ul>
                     )}
@@ -245,6 +268,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ route, email, children }
           >
             <Icon className={`h-3.5 w-3.5 ${active ? 'text-amber-400' : 'text-slate-400'}`} aria-hidden="true" />
             {label}
+            <Badge count={badges[r] ?? 0} />
           </a>
         );
       })}

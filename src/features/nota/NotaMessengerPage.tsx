@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, Plus, Trash2 } from 'lucide-react';
+import { Download, Loader2, Plus, Send, Trash2 } from 'lucide-react';
 import { minutesNowInJakarta, todayInJakarta } from '../../utils/schedule';
 import { CopyTextBlock } from '../../components/CopyTextBlock';
+import { OrderInbox } from './OrderInbox';
 import { buildNotaMessage, buildPhotoMessage } from './notaMessages';
 import { canvasToPng, downloadBytes } from '../floortime/posterRenderer';
 import {
@@ -40,6 +41,8 @@ export const NotaMessengerPage: React.FC = () => {
   const [jobs, setJobs] = useState<NotaJob[]>([emptyJob()]);
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sendNote, setSendNote] = useState<string | null>(null);
 
   const result = useMemo(() => calculateTotal(distanceKm, jobs, config), [distanceKm, jobs, config]);
   const meta = { tglRequest, namaAgent, kantor, pembayaran, rekening, estimasiTanggal: estimasi };
@@ -69,6 +72,45 @@ export const NotaMessengerPage: React.FC = () => {
     else downloadBytes(await notaPdfFromPng(png), `nota_smart_messenger_${fileSuffix}.pdf`, 'application/pdf');
   };
 
+  /**
+   * Kirim nota (gambar PNG) + BC nota ke WhatsApp. HP: menu bagikan (pilih WhatsApp lalu kontak agen).
+   * Komputer: gambar diunduh & WhatsApp Web terbuka berisi teks BC. Teks BC juga disalin sebagai cadangan.
+   */
+  const sendWhatsApp = async () => {
+    setSending(true);
+    setSendNote(null);
+    setError(null);
+    try {
+      const text = buildNotaMessage(meta, jobs, result, minutesNowInJakarta());
+      const png = await canvasToPng(await renderNotaCanvas(meta, jobs, result, config));
+      const name = `nota_smart_messenger_${fileSuffix}.png`;
+      const file = new File([png as BlobPart], name, { type: 'image/png' });
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch {
+        /* clipboard tidak diizinkan */
+      }
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], text });
+          setSendNote(copied ? 'Bila teks BC tidak ikut terkirim, tempel (paste) di chat WhatsApp, teksnya sudah tersalin.' : null);
+        } catch (e) {
+          if ((e as Error).name !== 'AbortError') throw e;
+        }
+      } else {
+        downloadBytes(png, name, 'image/png');
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+        setSendNote('Gambar nota sudah diunduh dan WhatsApp terbuka berisi teks BC. Pilih kontak agen, lalu lampirkan gambar nota.');
+      }
+    } catch (e) {
+      setError((e as Error).message || 'Nota gagal dikirim.');
+    } finally {
+      setSending(false);
+    }
+  };
+
   const applyExample = (ex: { distanceKm: number; jobs: NotaJob[]; namaAgent: string }) => {
     setDistanceKm(ex.distanceKm);
     setJobs(ex.jobs);
@@ -87,6 +129,10 @@ export const NotaMessengerPage: React.FC = () => {
         <p className="text-xs text-slate-500">Messenger</p>
         <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-slate-950">Nota Smart Messenger</h1>
         <p className="mt-1 text-sm text-slate-600">Hitung tagihan messenger pemasangan banner dan unduh notanya.</p>
+
+        <div className="mt-6">
+          <OrderInbox />
+        </div>
 
         <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-5 space-y-5">
@@ -264,7 +310,16 @@ export const NotaMessengerPage: React.FC = () => {
             <div className={card}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-bold text-slate-950">Pratinjau nota</p>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={sending}
+                    onClick={() => void sendWhatsApp()}
+                    className={`${btn} border-emerald-600 bg-emerald-600 text-white disabled:opacity-60`}
+                  >
+                    {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                    Kirim ke WhatsApp
+                  </button>
                   <button type="button" onClick={() => void download('pdf')} className={`${btn} border-amber-400 bg-amber-400 text-slate-950`}>
                     <Download className="w-4 h-4" />
                     PDF
@@ -276,6 +331,7 @@ export const NotaMessengerPage: React.FC = () => {
                 </div>
               </div>
               {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
+              {sendNote && <p className="mt-2 rounded-lg bg-emerald-50 p-2.5 text-xs text-emerald-800 ring-1 ring-emerald-200">{sendNote}</p>}
               {previewUrl ? (
                 <img src={previewUrl} alt="Pratinjau nota smart messenger" className="mt-3 w-full rounded-lg border border-slate-200" />
               ) : (

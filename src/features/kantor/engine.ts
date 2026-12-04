@@ -97,7 +97,8 @@ export function intentOf(
   toiletTakenByOther: boolean
 ): Intent {
   const ph: Phase = phaseAt(localMinutes(nowMs, p.tz), p.sholat, prayer);
-  if (p.activity === 'offline' || ph === 'tutup') return { kind: 'away' };
+  // Ruang kerja buka 24 jam: di luar jam kerja admin yang aktif tetap duduk di mejanya.
+  if (p.activity === 'offline') return { kind: 'away' };
   if (ph === 'dzuhur' || ph === 'ashar') {
     const key = `${ph}:${localDate(nowMs, p.tz)}`;
     if (p.prayed !== key) return { kind: 'pray', prayer: ph, key };
@@ -420,7 +421,7 @@ export class Office {
   whereText(p: Person, nowMs: number): string {
     const ph = phaseAt(localMinutes(nowMs, p.tz), p.sholat, this.prayerFor(p.city));
     const w = p.where;
-    if (p.activity === 'offline' || !w || w.kind === 'off') return ph === 'tutup' ? 'Di luar jam kerja' : 'Offline';
+    if (p.activity === 'offline' || !w || w.kind === 'off') return 'Offline';
     if (w.kind === 'leaving') return 'Keluar kantor';
     if (w.kind === 'desk') {
       const short = MENU_BY_ID[w.menu]?.short ?? w.menu;

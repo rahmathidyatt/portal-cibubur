@@ -95,12 +95,13 @@ test('route → meja, termasuk menu bertingkat & halaman Kantor', () => {
   assert.equal(deskForRoute('staf-training-tracking'), 'training');
   assert.equal(deskForRoute('staf-medpro-input'), 'medpro');
   assert.equal(deskForRoute('staf-gemini'), 'analisis');
-  assert.equal(deskForRoute('staf-kantor'), 'statistik');
+  assert.equal(deskForRoute('staf-kantor'), 'kantor');
+  assert.equal(deskForRoute('staf-banner-unit'), 'banner');
   assert.equal(deskForRoute('beranda'), null);
   assert.ok(DESK_MENUS.every((d) => buildOffice().desks.some((x) => x.menu === d.id)));
 });
 
-test('tujuan avatar: meja, istirahat, sholat (opt-in), idle, tutup', () => {
+test('tujuan avatar: meja, istirahat, sholat (opt-in), idle, buka 24 jam', () => {
   const base = { id: 'a@x.id', tz: 'WIB' as const, sholat: true, route: 'staf-wof', activity: 'aktif' as const, idleSince: null, lastMenu: null, prayed: null };
   assert.deepEqual(intentOf(base, wib(10), FALLBACK_PRAYER, false), { kind: 'desk', menu: 'wof' });
   assert.equal(intentOf(base, wib(12, 5), FALLBACK_PRAYER, false).kind, 'pray');
@@ -108,7 +109,7 @@ test('tujuan avatar: meja, istirahat, sholat (opt-in), idle, tutup', () => {
   assert.equal(intentOf({ ...base, prayed: 'dzuhur:2026-12-02' }, wib(12, 5), FALLBACK_PRAYER, false).kind, 'area');
   assert.equal(intentOf(base, wib(15, 20), FALLBACK_PRAYER, false).kind, 'pray');
   assert.deepEqual(intentOf({ ...base, prayed: 'ashar:2026-12-02' }, wib(15, 20), FALLBACK_PRAYER, false), { kind: 'desk', menu: 'wof' });
-  assert.equal(intentOf(base, wib(18), FALLBACK_PRAYER, false).kind, 'away');
+  assert.equal(intentOf(base, wib(18), FALLBACK_PRAYER, false).kind, 'desk');
   assert.equal(intentOf({ ...base, activity: 'offline' }, wib(10), FALLBACK_PRAYER, false).kind, 'away');
   assert.equal(intentOf({ ...base, activity: 'idlePanjang' }, wib(10), FALLBACK_PRAYER, false).kind, 'area');
   // Idle pendek: toilet atau pantry; toilet terisi orang lain → pantry.
@@ -144,4 +145,28 @@ test('mesin: 5 orang di Nota Medpro → 2 kursi utama, 2 kursi tambahan, 1 berdi
   office.tick(now, 0);
   assert.ok(people.every((p) => p.mode === 'off'));
   assert.equal(office.seatOcc.size, 0);
+});
+
+test('catatan di luar jam kerja: hanya di luar 08.00–17.00, sesi digabung per menu', async () => {
+  const { addBeat, groupByDate, durationMin, activityMenuOf, activityLabel } = await import('./activityLog');
+  const at = (iso: string) => Date.parse(iso);
+  let rows = addBeat([], 'a@x.id', 'medpro', 'WIB', at('2026-12-02T05:00:00Z')); // 12.00 WIB
+  assert.equal(rows.length, 0);
+  rows = addBeat(rows, 'a@x.id', 'medpro', 'WIB', at('2026-12-02T12:00:00Z')); // 19.00 WIB
+  rows = addBeat(rows, 'a@x.id', 'medpro', 'WIB', at('2026-12-02T12:01:00Z'));
+  rows = addBeat(rows, 'a@x.id', 'medpro', 'WIB', at('2026-12-02T12:02:30Z'));
+  assert.equal(rows.length, 1);
+  assert.equal(durationMin(rows[0]), 3);
+  rows = addBeat(rows, 'a@x.id', 'closing', 'WIB', at('2026-12-02T12:03:00Z'));
+  rows = addBeat(rows, 'a@x.id', 'closing', 'WIB', at('2026-12-02T12:30:00Z')); // jeda > 2 menit → sesi baru
+  assert.equal(rows.length, 3);
+  // 07.30 WIB tanggal berikutnya → kelompok tanggal sendiri, terbaru dulu.
+  rows = addBeat(rows, 'b@x.id', 'bc', 'WIB', at('2026-12-03T00:30:00Z'));
+  const g = groupByDate(rows);
+  assert.deepEqual(g.map((x) => x.date), ['2026-12-03', '2026-12-02']);
+  assert.equal(activityMenuOf('staf-kelola-staf'), 'kelola-staf');
+  assert.equal(activityLabel(activityMenuOf('staf-kantor')), 'Kantor');
+  // Catatan lebih dari 3 bulan terhapus.
+  rows = addBeat(rows, 'b@x.id', 'bc', 'WIB', at('2027-04-01T12:00:00Z'));
+  assert.equal(rows.length, 1);
 });

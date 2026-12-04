@@ -7,18 +7,22 @@ import {
   Eraser,
   EyeOff,
   FileText,
-  LayoutTemplate,
   Loader2,
   ScanSearch,
   Sparkles,
   Undo2,
   WandSparkles,
-  Lock
+  Lock,
+  PenLine,
+  Crop,
+  ImageIcon
 } from 'lucide-react';
 import { useAdmin } from '../../hooks/useAdmin';
 import { useToast } from '../../hooks/useToast';
 import { aiErrorMessage, studioFind, studioFlyerText, studioListingText } from '../../services/aiClient';
 import { compressToTarget, formatBytes } from './compress';
+import { CropTool } from './CropTool';
+import { SignPdfTool } from './SignPdfTool';
 import { blurMasked, DEFAULT_ENHANCE, dilate, enhance, inpaint, type Box, type EnhanceOptions } from './imageOps';
 import {
   canvasToBlob,
@@ -48,14 +52,21 @@ import {
   type MaskHandle
 } from './StudioShared';
 
-type Tool = 'hd' | 'edit' | 'flyer' | 'listing' | 'ukuran';
+type Tool = 'foto' | 'flyer' | 'listing' | 'ukuran' | 'ttd';
+type PhotoTool = 'hd' | 'edit' | 'crop';
 
+/** Flyer disembunyikan sementara (kodenya tetap ada); tambahkan lagi ke TOOLS untuk memunculkannya. */
 const TOOLS: { id: Tool; label: string; Icon: React.FC<{ className?: string }> }[] = [
+  { id: 'foto', label: 'Edit foto', Icon: ImageIcon },
+  { id: 'listing', label: 'Deskripsi listing', Icon: FileText },
+  { id: 'ukuran', label: 'Kompres foto', Icon: Minimize2 },
+  { id: 'ttd', label: 'Tanda tangan PDF', Icon: PenLine }
+];
+
+const PHOTO_TOOLS: { id: PhotoTool; label: string; Icon: React.FC<{ className?: string }> }[] = [
   { id: 'hd', label: 'HD foto', Icon: WandSparkles },
   { id: 'edit', label: 'Hapus objek & samarkan', Icon: Eraser },
-  { id: 'flyer', label: 'Flyer', Icon: LayoutTemplate },
-  { id: 'listing', label: 'Deskripsi listing', Icon: FileText },
-  { id: 'ukuran', label: 'Kompres foto', Icon: Minimize2 }
+  { id: 'crop', label: 'Crop foto', Icon: Crop }
 ];
 
 /** Data properti & agen untuk Flyer. */
@@ -87,7 +98,8 @@ const EMPTY_FORM: PropertyForm = {
 
 /** Menu Studio Agen (terbuka untuk umum; fitur AI Gemini khusus staf): alat bantu foto & materi promosi listing. */
 export const StudioPage: React.FC = () => {
-  const [tool, setTool] = useState<Tool>('hd');
+  const [tool, setTool] = useState<Tool>('foto');
+  const [photoTool, setPhotoTool] = useState<PhotoTool>('hd');
   const [form, setForm] = useState<PropertyForm>(EMPTY_FORM);
 
   useEffect(() => {
@@ -120,20 +132,43 @@ export const StudioPage: React.FC = () => {
 
         {/* Semua alat tetap terpasang agar foto & isian tidak hilang saat berpindah tab. */}
         <div className="mt-5">
-          <div hidden={tool !== 'hd'}>
-            <HdTool />
+          <div hidden={tool !== 'foto'}>
+            <div role="tablist" aria-label="Edit foto" className="mb-4 inline-flex max-w-full gap-1 overflow-x-auto rounded-xl bg-white p-1 ring-1 ring-slate-200">
+              {PHOTO_TOOLS.map(({ id, label: text, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={photoTool === id}
+                  onClick={() => setPhotoTool(id)}
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
+                    photoTool === id ? 'bg-amber-400 text-slate-950' : 'text-slate-600 hover:text-slate-950'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {text}
+                </button>
+              ))}
+            </div>
+            <div hidden={photoTool !== 'hd'}>
+              <HdTool />
+            </div>
+            <div hidden={photoTool !== 'edit'}>
+              <EditTool />
+            </div>
+            <div hidden={photoTool !== 'crop'}>
+              <CropTool />
+            </div>
           </div>
-          <div hidden={tool !== 'edit'}>
-            <EditTool />
-          </div>
-          <div hidden={tool !== 'flyer'}>
-            <FlyerTool form={form} setForm={setForm} />
-          </div>
+          {tool === 'flyer' && <FlyerTool form={form} setForm={setForm} />}
           <div hidden={tool !== 'listing'}>
             <ListingTool />
           </div>
           <div hidden={tool !== 'ukuran'}>
             <CompressTool />
+          </div>
+          <div hidden={tool !== 'ttd'}>
+            <SignPdfTool />
           </div>
         </div>
       </div>

@@ -32,6 +32,7 @@ import { MedproRecapPage } from './features/medpro/MedproRecapPage';
 import { ReservationPage } from './components/ReservationPage';
 import { ReservationMenu, RESERVATION_LINKS } from './components/ReservationMenu';
 import { AdminShell } from './components/AdminShell';
+import { MESSENGER_HOME, MESSENGER_ROUTES, useMyRole } from './features/kantor/role';
 import { ValuesBand } from './components/ValuesBand';
 import { BrandMark } from './components/BrandMark';
 
@@ -53,6 +54,10 @@ const JinglePlayer = lazy(() => import('./components/JinglePlayer').then((m) => 
 const FotoPaPage = lazy(() => import('./features/fotopa/FotoPaPage').then((m) => ({ default: m.FotoPaPage })));
 const KelolaStafPage = lazy(() => import('./features/kantor/KelolaStafPage').then((m) => ({ default: m.KelolaStafPage })));
 const KantorPage = lazy(() => import('./features/kantor/KantorPage').then((m) => ({ default: m.KantorPage })));
+const BannerUnitPage = lazy(() => import('./features/banner/BannerUnitPage').then((m) => ({ default: m.BannerUnitPage })));
+const LaporanBannerPage = lazy(() => import('./features/banner/LaporanBannerPage').then((m) => ({ default: m.LaporanBannerPage })));
+const FlyerAgenPage = lazy(() => import('./features/flyer/FlyerAgenPage').then((m) => ({ default: m.FlyerAgenPage })));
+const SuratLayananPage = lazy(() => import('./features/surat/SuratLayananPage').then((m) => ({ default: m.SuratLayananPage })));
 const StikerNamaPage = lazy(() => import('./features/stiker/StikerNamaPage').then((m) => ({ default: m.StikerNamaPage })));
 const StudioPage = lazy(() => import('./features/studio/StudioPage').then((m) => ({ default: m.StudioPage })));
 const NotesPage = lazy(() => import('./features/notes/NotesPage').then((m) => ({ default: m.NotesPage })));
@@ -90,7 +95,24 @@ export default function App() {
 
 function PortalApp() {
   const { isAdmin, session, signOut } = useAdmin();
+  // Peran Messenger: hanya menu Messenger; setelah login langsung ke Nota Smart Messenger.
+  const role = useMyRole();
+  const messenger = isAdmin && role === 'messenger';
+  const adminHome = messenger ? `#${MESSENGER_HOME}` : '#staf-statistik';
   const { route } = useHashRoute();
+  useEffect(() => {
+    if (!messenger || !session) return;
+    const key = `portal-cibubur:messenger-landed:${session.email.toLowerCase()}`;
+    let landed = false;
+    try {
+      landed = window.sessionStorage.getItem(key) === '1';
+      window.sessionStorage.setItem(key, '1');
+    } catch {
+      /* sessionStorage tidak tersedia */
+    }
+    const blocked = route === 'notes' || (isStaffRoute(route) && !MESSENGER_ROUTES.has(route));
+    if (!landed || blocked) window.location.replace(`#${MESSENGER_HOME}`);
+  }, [messenger, session, route]);
   const [loginOpen, setLoginOpen] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const handleCloseLogin = useCallback(() => setLoginOpen(false), []);
@@ -176,7 +198,7 @@ function PortalApp() {
             ))}
             {isAdmin && (
               <a
-                href="#staf-statistik"
+                href={adminHome}
                 title="Area admin"
                 aria-label="Area admin"
                 aria-current={isStaffRoute(route) ? 'page' : undefined}
@@ -186,7 +208,7 @@ function PortalApp() {
                 <span className="sr-only">Area admin</span>
               </a>
             )}
-            {isAdmin && (
+            {isAdmin && !messenger && (
               <a
                 href="#notes"
                 title="Notes"
@@ -261,7 +283,7 @@ function PortalApp() {
             ))}
             {isAdmin && (
               <a
-                href="#staf-statistik"
+                href={adminHome}
                 onClick={() => setMobileMenuOpen(false)}
                 className="py-2 inline-flex items-center gap-2 hover:text-slate-950"
               >
@@ -269,7 +291,7 @@ function PortalApp() {
                 Area admin
               </a>
             )}
-            {isAdmin && (
+            {isAdmin && !messenger && (
               <a
                 href="#notes"
                 onClick={() => setMobileMenuOpen(false)}
@@ -411,6 +433,14 @@ function StaffPage({ route }: { route: PortalRoute }) {
       return <FotoPaPage />;
     case 'staf-stiker':
       return <StikerNamaPage />;
+    case 'staf-surat-layanan':
+      return <SuratLayananPage />;
+    case 'staf-flyer':
+      return <FlyerAgenPage />;
+    case 'staf-laporan-banner':
+      return <LaporanBannerPage />;
+    case 'staf-banner-unit':
+      return <BannerUnitPage />;
     case 'staf-kantor':
       return <KantorPage />;
     case 'staf-kelola-staf':

@@ -30,6 +30,8 @@ export const SESSION_KEY = 'portal-cibubur:admin-session';
 
 /** Akun demo, hanya berlaku saat Supabase belum disambungkan (data hanya di browser ini). */
 export const DEMO_ADMIN = { email: 'admin@demo.local', password: 'admin123' } as const;
+/** Akun demo peran Messenger (mode demo saja), untuk mencoba tampilan khusus messenger. */
+export const DEMO_MESSENGER = { email: 'messenger@demo.local', password: 'messenger123' } as const;
 
 /** Sesi tetap dianggap ada selama punya token pembaruan (atau token akses masih berlaku). */
 export function isRestorable(session: AdminSession | null): session is AdminSession {
@@ -52,10 +54,9 @@ function createLocalAuth(): AuthService {
     mode: 'local',
     getSession: loadSession,
     async signIn(email, password) {
-      if (email.trim().toLowerCase() !== DEMO_ADMIN.email || password !== DEMO_ADMIN.password) {
-        throw new Error('Email atau kata sandi salah.');
-      }
-      const session: AdminSession = { email: DEMO_ADMIN.email, accessToken: null, refreshToken: 'demo', expiresAt: Date.now() + LONG };
+      const demo = [DEMO_ADMIN, DEMO_MESSENGER].find((d) => d.email === email.trim().toLowerCase() && d.password === password);
+      if (!demo) throw new Error('Email atau kata sandi salah.');
+      const session: AdminSession = { email: demo.email, accessToken: null, refreshToken: 'demo', expiresAt: Date.now() + LONG };
       save(session);
       return session;
     },

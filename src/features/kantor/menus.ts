@@ -14,6 +14,8 @@ export type KantorGroup = 'Ringkasan' | 'Operasional' | 'Messenger' | 'Konten po
 
 export const DESK_MENUS: DeskMenu[] = [
   { id: 'statistik', short: 'Statistik', full: 'Statistik portal', group: 'Ringkasan', prop: 'chart' },
+  { id: 'kantor', short: 'Kantor', full: 'Kantor (denah ruang kerja)', group: 'Ringkasan', prop: 'map' },
+  { id: 'kelola', short: 'Kelola staf', full: 'Kelola staf', group: 'Ringkasan', prop: 'keys' },
   { id: 'analisis', short: 'Analisis', full: 'Analisis: Rekap Closing, Rekap Medpro, Penggunaan Gemini', group: 'Ringkasan', prop: 'pie' },
   { id: 'bc', short: 'BC Terjadwal', full: 'BC Terjadwal', group: 'Operasional', prop: 'mega' },
   { id: 'floortime', short: 'Floor Time', full: 'Floor Time Scheduler', group: 'Operasional', prop: 'calendar' },
@@ -24,6 +26,9 @@ export const DESK_MENUS: DeskMenu[] = [
   { id: 'brightday', short: 'Bright Day', full: 'Bright Day: Daftar hadir, Report', group: 'Operasional', prop: 'balloon' },
   { id: 'fotopa', short: 'Foto PA', full: 'Foto PA', group: 'Operasional', prop: 'camera' },
   { id: 'stiker', short: 'Stiker Nama', full: 'Stiker Nama', group: 'Operasional', prop: 'labels' },
+  { id: 'surat', short: 'Surat Layanan', full: 'Surat Layanan', group: 'Operasional', prop: 'mail' },
+  { id: 'flyer', short: 'Flyer Agen', full: 'Flyer Agen', group: 'Operasional', prop: 'flyer' },
+  { id: 'banner', short: 'Banner', full: 'Banner: Banner, Banner Unit', group: 'Operasional', prop: 'banner' },
   { id: 'messenger', short: 'Messenger', full: 'Nota Smart Messenger', group: 'Messenger', prop: 'helmet' },
   { id: 'jingle', short: 'Jingle', full: 'Jingle Brighton', group: 'Konten portal', prop: 'headphones' },
   { id: 'ultah', short: 'Ulang Tahun', full: 'Ulang tahun agen', group: 'Konten portal', prop: 'cake' },
@@ -34,13 +39,12 @@ export const DESK_MENUS: DeskMenu[] = [
 export const MENU_BY_ID: Record<string, DeskMenu> = Object.fromEntries(DESK_MENUS.map((m) => [m.id, m]));
 
 /**
- * Route admin → meja. Menu baru cukup ditambah di sini (dan mejanya di office.ts bila perlu meja baru).
- * Halaman Kantor sendiri didudukkan di meja Statistik (grup Ringkasan).
+ * Route admin → meja. Setiap menu baru WAJIB ditambah di sini, di DESK_MENUS, dan mejanya di office.ts.
  */
 export const ROUTE_TO_DESK: Partial<Record<PortalRoute, string>> = {
   'staf-statistik': 'statistik',
-  'staf-kantor': 'statistik',
-  'staf-kelola-staf': 'statistik',
+  'staf-kantor': 'kantor',
+  'staf-kelola-staf': 'kelola',
   'staf-closing-rekap': 'analisis',
   'staf-medpro-rekap': 'analisis',
   'staf-gemini': 'analisis',
@@ -57,6 +61,10 @@ export const ROUTE_TO_DESK: Partial<Record<PortalRoute, string>> = {
   'staf-bright-day-hadir': 'brightday',
   'staf-foto-pa': 'fotopa',
   'staf-stiker': 'stiker',
+  'staf-surat-layanan': 'surat',
+  'staf-flyer': 'flyer',
+  'staf-laporan-banner': 'banner',
+  'staf-banner-unit': 'banner',
   'staf-nota': 'messenger',
   'staf-jingle': 'jingle',
   'staf-ulang-tahun': 'ultah',

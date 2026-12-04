@@ -38,7 +38,7 @@ export function buildNotaMessage(meta: NotaMeta, jobs: NotaJob[], result: NotaRe
   const lines = [
     `${greeting(minutes)} ${addressee(meta)},`,
     '',
-    `Bersama pesan ini kami sampaikan nota *Smart Messenger* Brighton ${meta.kantor.trim() || 'HUB Cibubur'} atas permintaan tanggal ${formatLongDate(meta.tglRequest)}, dengan estimasi pengerjaan ${formatLongDate(meta.estimasiTanggal)}.`,
+    `Bersama pesan ini saya sampaikan nota *Smart Messenger* Brighton ${meta.kantor.trim() || 'HUB Cibubur'} atas permintaan tanggal ${formatLongDate(meta.tglRequest)}, dengan estimasi pengerjaan ${formatLongDate(meta.estimasiTanggal)}.`,
     ''
   ];
   const jl = jobLines(jobs);
@@ -49,13 +49,13 @@ export function buildNotaMessage(meta: NotaMeta, jobs: NotaJob[], result: NotaRe
   if (/transfer/i.test(meta.pembayaran) && meta.rekening.trim()) lines.push(`No. rekening: ${meta.rekening.trim()}`);
   lines.push(
     '',
-    'Nota lengkap kami lampirkan. Mohon kesediaannya untuk melakukan pembayaran dan mengirimkan bukti transfer setelah selesai.',
-    'Apabila ada hal yang kurang sesuai, silakan menghubungi kami.',
+    'Nota lengkap saya lampirkan. Mohon kesediaannya untuk melakukan pembayaran dan mengirimkan bukti transfer setelah selesai.',
+    'Apabila ada hal yang kurang sesuai, silakan menghubungi saya.',
     '',
     'Terima kasih atas kepercayaannya.',
     '',
-    'Hormat kami,',
-    `Operasional Brighton ${meta.kantor.trim() || 'HUB Cibubur'}`
+    'Hormat saya,',
+    'Messenger Brighton HUB Cibubur'
   );
   return lines.join('\n');
 }
@@ -65,18 +65,18 @@ export function buildPhotoMessage(meta: NotaMeta, jobs: NotaJob[], minutes: numb
   const lines = [
     `${greeting(minutes)} ${addressee(meta)},`,
     '',
-    `Berikut kami kirimkan foto dokumentasi hasil pekerjaan *Smart Messenger* tanggal ${formatLongDate(meta.estimasiTanggal)}:`
+    `Berikut saya kirimkan foto dokumentasi hasil pekerjaan *Smart Messenger* tanggal ${formatLongDate(meta.estimasiTanggal)}:`
   ];
   const jl = jobLines(jobs);
   if (jl.length) lines.push('', ...jl);
   lines.push(
     '',
-    'Mohon dicek kembali. Apabila ada yang perlu disesuaikan, silakan sampaikan kepada kami.',
+    'Mohon dicek kembali. Apabila ada yang perlu disesuaikan, silakan sampaikan kepada saya.',
     '',
     'Terima kasih.',
     '',
-    'Hormat kami,',
-    `Operasional Brighton ${meta.kantor.trim() || 'HUB Cibubur'}`
+    'Hormat saya,',
+    'Messenger Brighton HUB Cibubur'
   );
   return lines.join('\n');
 }

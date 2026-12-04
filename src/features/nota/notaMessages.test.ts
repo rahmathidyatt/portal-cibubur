@@ -32,7 +32,7 @@ test('pesan nota formal', () => {
   assert.ok(!msg.includes('2. '));
   assert.match(msg, /\*Total tagihan: Rp/);
   assert.match(msg, /No\. rekening:/);
-  assert.match(msg, /Hormat kami,\nOperasional Brighton HUB CIBUBUR$/);
+  assert.match(msg, /Hormat saya,\nMessenger Brighton HUB Cibubur$/);
 });
 
 test('pesan kirim foto', () => {

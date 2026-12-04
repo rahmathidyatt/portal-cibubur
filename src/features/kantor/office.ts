@@ -157,12 +157,13 @@ export function buildOffice(): OfficeMap {
   zone(m, 'Ringkasan', 1, 2, 10, 10);
   desk(m, 'statistik', 2, 6);
   desk(m, 'analisis', 7, 6);
+  desk(m, 'kantor', 2, 10);
+  desk(m, 'kelola', 7, 10);
   mount(m, 'window', 2, 1);
   mount(m, 'window', 3, 1);
   mount(m, 'ac', 7, 1);
-  put(m, 'cabinet', 1, 10);
-  put(m, 'cabinet', 2, 10);
-  put(m, 'plant', 10, 10);
+  put(m, 'cabinet', 8, 2);
+  put(m, 'cabinet', 9, 2);
   put(m, 'plant', 10, 2);
   // Operasional
   zone(m, 'Operasional', 12, 2, 25, 10);
@@ -188,12 +189,19 @@ export function buildOffice(): OfficeMap {
       ['wof', 13],
       ['brightday', 18],
       ['fotopa', 23],
-      ['stiker', 28]
+      ['stiker', 28],
+      ['surat', 33]
     ] as const
   ).forEach(([id, x]) => desk(m, id, x, 10));
-  put(m, 'printer', 33, 10);
-  put(m, 'cabinet', 35, 10);
-  put(m, 'cabinet', 36, 10);
+  // Baris atas (di bawah jendela): menu Operasional yang lebih baru.
+  (
+    [
+      ['flyer', 23],
+      ['banner', 28]
+    ] as const
+  ).forEach(([id, x]) => desk(m, id, x, 3));
+  put(m, 'printer', 33, 3);
+  put(m, 'cabinet', 35, 3);
   put(m, 'plant', 36, 2);
   // Messenger
   zone(m, 'Messenger', 38, 2, 11, 10);

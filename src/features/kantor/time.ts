@@ -29,6 +29,9 @@ export function localDate(nowMs: number, tz: Zona): string {
   return new Date(nowMs + ZONA_OFFSET[tz] * 3600_000).toISOString().slice(0, 10);
 }
 
+/** Di luar jam kerja (sebelum 08.00 atau mulai 17.00 waktu setempat). */
+export const outsideWorkHours = (t: number): boolean => t < OPEN || t >= CLOSE;
+
 export function formatClock(min: number): string {
   return `${String(Math.floor(min / 60)).padStart(2, '0')}.${String(min % 60).padStart(2, '0')}`;
 }
