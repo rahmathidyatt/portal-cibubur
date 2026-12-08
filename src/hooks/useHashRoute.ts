@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FEATURES } from '../data/features';
 
-export type PortalRoute = 'beranda' | 'dealing-room' | 'floortime' | 'staf-floor-time' | 'staf-nota' | 'staf-statistik' | 'staf-jingle' | 'staf-ulang-tahun' | 'staf-training' | 'staf-medpro' | 'staf-minbur' | 'staf-bright-day' | 'staf-bright-day-hadir' | 'staf-closing' | 'staf-wof' | 'staf-training-tracking' | 'staf-closing-rekap' | 'staf-medpro-rekap' | 'staf-bc' | 'staf-closing-reward' | 'staf-medpro-input' | 'staf-gemini' | 'staf-foto-pa' | 'staf-stiker' | 'staf-surat-layanan' | 'staf-flyer' | 'staf-laporan-banner' | 'staf-banner-unit' | 'staf-kantor' | 'staf-kelola-staf' | 'notes' | 'studio';
+export type PortalRoute = 'beranda' | 'dealing-room' | 'floortime' | 'staf-floor-time' | 'staf-nota' | 'staf-statistik' | 'staf-jingle' | 'staf-ulang-tahun' | 'staf-training' | 'staf-medpro' | 'staf-minbur' | 'staf-bright-day' | 'staf-bright-day-hadir' | 'staf-closing' | 'staf-wof' | 'staf-training-tracking' | 'staf-closing-rekap' | 'staf-medpro-rekap' | 'staf-bc' | 'staf-closing-reward' | 'staf-medpro-input' | 'staf-gemini' | 'staf-foto-pa' | 'staf-stiker' | 'staf-surat-layanan' | 'staf-flyer' | 'staf-laporan-banner' | 'staf-banner-unit' | 'staf-kantor' | 'staf-kelola-staf' | 'notes' | 'epigram' | 'insight-properti' | 'business-manager';
 
 const PAGE_ROUTES: PortalRoute[] = [
   ...(FEATURES.dealingRoom ? (['dealing-room'] as PortalRoute[]) : []),
@@ -34,11 +34,13 @@ const PAGE_ROUTES: PortalRoute[] = [
   'staf-kantor',
   'staf-kelola-staf',
   'notes',
-  'studio'
+  'epigram',
+  'insight-properti',
+  'business-manager'
 ];
 
 /** Alamat lama yang diarahkan ke halaman baru. */
-const ALIASES: Record<string, PortalRoute> = { 'staf-admin': 'staf-statistik', admin: 'staf-statistik' };
+const ALIASES: Record<string, PortalRoute> = { 'staf-admin': 'staf-statistik', admin: 'staf-statistik', studio: 'epigram' };
 
 export function isStaffRoute(route: PortalRoute): boolean {
   return route.startsWith('staf-');
@@ -56,6 +58,7 @@ function readHash(): string {
  * Navigasi sederhana berbasis hash:
  * - #dealing-room dan #floortime membuka halaman reservasi masing-masing.
  * - #staf-* membuka area admin (wajib login admin); #staf-admin diarahkan ke #staf-statistik.
+ * - #epigram, #insight-properti, #business-manager membuka halaman masing-masing (#studio lama → #epigram).
  * - Hash lain (#beranda, #kontak-staf, #jam-operasional) membuka beranda
  *   lalu menggulir ke bagian tersebut.
  */

@@ -59,44 +59,28 @@ export function useOfficeWeather(): { data: WeatherNow | null; failed: boolean }
 export const WeatherCard: React.FC<{ data: WeatherNow | null; failed: boolean }> = ({ data, failed }) => {
   if (!data) {
     return failed ? null : (
-      <div aria-hidden="true" className="h-[76px] w-full animate-pulse rounded-2xl bg-white ring-1 ring-slate-200 sm:w-[300px]" />
+      <div aria-hidden="true" className="h-10 w-36 animate-pulse rounded-full bg-white ring-1 ring-slate-200" />
     );
   }
 
   const now = describeWeather(data.code, data.isDay);
   const today = describeWeather(data.today.code, true);
   const Icon = ICON[now.icon];
+  const detail = `Hari ini ${today.label.toLowerCase()} · ${data.today.min}°–${data.today.max}°${
+    data.today.rainChance !== null ? ` · hujan ${data.today.rainChance}%` : ''
+  } · Data cuaca: Open-Meteo`;
   return (
-    <div className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200 sm:w-[300px]">
-      <Icon className={`h-10 w-10 shrink-0 ${ICON_COLOR[now.icon]}`} aria-hidden="true" />
-      <div className="min-w-0 flex-1">
-        <p className="flex items-baseline gap-2">
-          <span className="text-2xl font-bold tabular-nums text-slate-950">{data.temp}°</span>
-          <span className="truncate text-sm font-semibold text-slate-800">{now.label}</span>
-        </p>
-        <p className="mt-0.5 text-xs text-slate-500">
-          <span className="whitespace-nowrap">Hari ini {today.label.toLowerCase()}</span>
-          {' · '}
-          <span className="whitespace-nowrap">
-            {data.today.min}°–{data.today.max}°
-          </span>
-          {data.today.rainChance !== null && (
-            <>
-              {' · '}
-              <span className="whitespace-nowrap">hujan {data.today.rainChance}%</span>
-            </>
-          )}
-        </p>
-      </div>
-      <a
-        href="https://open-meteo.com/"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="self-end text-[10px] text-slate-400 hover:text-slate-600"
-        title="Data cuaca: Open-Meteo"
-      >
-        Open-Meteo
-      </a>
-    </div>
+    <a
+      href="https://open-meteo.com/"
+      target="_blank"
+      rel="noopener noreferrer"
+      title={detail}
+      aria-label={`Cuaca sekarang ${data.temp}° ${now.label}. ${detail}`}
+      className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 ring-1 ring-slate-200 transition-colors hover:ring-amber-400"
+    >
+      <Icon className={`h-6 w-6 shrink-0 ${ICON_COLOR[now.icon]}`} aria-hidden="true" />
+      <span className="text-lg font-bold tabular-nums text-slate-950">{data.temp}°</span>
+      <span className="text-sm font-semibold text-slate-700">{now.label}</span>
+    </a>
   );
 };

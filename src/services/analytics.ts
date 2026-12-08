@@ -252,7 +252,9 @@ export function pageLabel(path: string): string {
     'staf-medpro-input': 'Admin · Nota Medpro · Input nota',
     'staf-gemini': 'Admin · Analisis · Penggunaan Gemini',
     notes: 'Notes',
-    studio: 'Studio Agen'
+    studio: 'Epigram',
+    epigram: 'Epigram',
+    'insight-properti': 'Insight Properti'
   };
   return labels[path] ?? path;
 }

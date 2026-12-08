@@ -12,6 +12,9 @@ import { addDaysIso } from '../birthdays/birthdays';
 import { todayInJakarta } from '../../utils/schedule';
 import { askGemini } from '../../services/aiClient';
 import { useLang } from '../../i18n/lang';
+import { pickGreeting } from './greetings';
+import { buildPublicContext } from './publicContext';
+import { minutesNowInJakarta } from '../../utils/schedule';
 import {
   NAVIGATION_ANSWER,
   QUICK_QUESTIONS,
@@ -52,7 +55,7 @@ const WELCOME: ChatMessage = {
   from: 'minbur',
   lines: [
     'Halo! Saya Epigram, asisten Brighton HUB Cibubur 👋',
-    'Tanya apa saja seputar kantor: floor time, jam kantor, Business Manager, ulang tahun, pengumuman, order messenger, kontak staf, dan lainnya. Pilih pertanyaan di bawah atau ketik saja.'
+    'Tanya apa saja seputar kantor dan properti: floor time, jam kantor, Business Manager, kontak, pengumuman, data harga properti BI, KPR, pajak, sampai istilah legalitas. Pilih pertanyaan di bawah atau ketik saja.'
   ]
 };
 
@@ -71,9 +74,11 @@ const Avatar: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'sm' }) => (
  * Pop-up chat "Epigram" (asisten Brighton HUB Cibubur): bot FAQ yang menjawab dari data portal.
  * Dibuka lewat maskot "Si O" (huruf O logo Brighton) di bagian bawah layar.
  */
-export const Minbur: React.FC = () => {
+export const Minbur: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { lang } = useLang();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpen] = useState(false);
+  /** embedded = chat penuh di halaman Epigram → Tanya Epigram (tanpa maskot & sapaan). */
+  const open = embedded || openState;
   const catRef = useRef<SiOHandle>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   /** Posisi chat di layar ≥ 640 px: tepat di atas maskot. */
@@ -86,6 +91,56 @@ export const Minbur: React.FC = () => {
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
+  /** Sapaan saat website dibuka (gelembung di atas maskot, hilang sendiri). */
+  const [greeting, setGreeting] = useState<string | null>(null);
+  const [greetPos, setGreetPos] = useState<{ left: number; bottom: number } | null>(null);
+
+  useEffect(() => {
+    if (embedded) return;
+    // Sekali per kunjungan: pindah menu tidak menyapa lagi; buka website lagi nanti → menyapa lagi.
+    const SEEN = 'portal-cibubur:greeted';
+    try {
+      if (sessionStorage.getItem(SEEN)) return;
+      sessionStorage.setItem(SEEN, '1');
+    } catch {
+      /* penyimpanan tidak tersedia: tetap menyapa */
+    }
+    const KEY = 'portal-cibubur:last-greeting';
+    let last = -1;
+    try {
+      last = Number(localStorage.getItem(KEY) ?? -1);
+    } catch {
+      /* penyimpanan tidak tersedia */
+    }
+    const g = pickGreeting(minutesNowInJakarta(), lang, Math.random(), last);
+    try {
+      localStorage.setItem(KEY, String(g.index));
+    } catch {
+      /* abaikan */
+    }
+    const show = window.setTimeout(() => setGreeting(g.text), 1200);
+    const hide = window.setTimeout(() => setGreeting(null), 1200 + 6500);
+    return () => {
+      window.clearTimeout(show);
+      window.clearTimeout(hide);
+    };
+    // Sekali per buka website; bahasa saat itu yang dipakai.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Gelembung mengikuti maskot yang berjalan.
+  useEffect(() => {
+    if (!greeting || open) return;
+    const place = () => {
+      const r = catRef.current?.rect();
+      if (!r) return;
+      const w = Math.min(280, window.innerWidth - 16);
+      setGreetPos({ left: Math.round(Math.min(Math.max(r.left + r.width / 2 - 28, 8), window.innerWidth - w - 8)), bottom: r.height + 14 });
+    };
+    place();
+    const t = window.setInterval(place, 120);
+    return () => window.clearInterval(t);
+  }, [greeting, open]);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
@@ -93,7 +148,7 @@ export const Minbur: React.FC = () => {
 
   // Chat di atas maskot (laptop); di HP chat tetap layar penuh.
   useEffect(() => {
-    if (!open) return;
+    if (!open || embedded) return;
     const placePanel = () => {
       const r = catRef.current?.rect();
       if (!r || !window.matchMedia('(min-width: 640px)').matches) return setPanelPos(null);
@@ -121,9 +176,10 @@ export const Minbur: React.FC = () => {
   useEffect(() => {
     // Di HP keyboard tidak langsung muncul agar agen bisa membaca dulu.
     if (open && window.matchMedia('(min-width: 640px)').matches) inputRef.current?.focus();
+    if (embedded) return;
     document.documentElement.classList.toggle('minbur-open', open);
     return () => document.documentElement.classList.remove('minbur-open');
-  }, [open]);
+  }, [open, embedded]);
 
   useEffect(() => {
     const reset = () => {
@@ -159,13 +215,14 @@ export const Minbur: React.FC = () => {
   /** Ringkasan data portal yang dikirim ke Gemini sebagai satu-satunya sumber jawaban. */
   const buildContext = async (today: string, now: Date): Promise<string> => {
     const tomorrow = addDaysIso(today, 1);
-    const [faqs, data, dataTomorrow, anns, bms, bdays] = await Promise.all([
+    const [faqs, data, dataTomorrow, anns, bms, bdays, publicData] = await Promise.all([
       loadFaq(),
       loadSchedule(today),
       loadSchedule(tomorrow),
       getContentStore().listAnnouncements().catch(() => []),
       getContentStore().listBusinessManagers().catch(() => []),
-      getBirthdayStore().list().catch(() => [])
+      getBirthdayStore().list().catch(() => []),
+      loadSchedule(today).then((d) => buildPublicContext(d, lang)).catch(() => '')
     ]);
     const block = (title: string, a: MinburAnswer | string[]) =>
       `## ${title}\n${(Array.isArray(a) ? a : a.lines).join('\n')}`;
@@ -179,7 +236,6 @@ export const Minbur: React.FC = () => {
         `Tanggal hari ini: ${today}`
       ]),
       block('Jam kantor', answerHours(WEEKLY_OFFICE_HOURS, now)),
-      block('Kontak staf', OFFICE_STAFF_CONTACTS.map((c) => contactLine(c))),
       block('Floor time hari ini', answerFloorToday(data, today)),
       block('Floor time besok', answerFloorToday(dataTomorrow, tomorrow, 'besok')),
       block('Libur', answerHolidays(data, today, WEEKLY_OFFICE_HOURS)),
@@ -188,6 +244,7 @@ export const Minbur: React.FC = () => {
       block('Ulang tahun agen', answerBirthdays(bdays, today)),
       block('Usia kantor', answerAnniversary(OFFICE_IDENTITY.foundedDate, today)),
       block('Cara pakai portal', NAVIGATION_ANSWER),
+      publicData,
       block(
         'FAQ resmi dari admin',
         faqs.map((f) => `- Kata kunci: ${f.keywords}\n  Jawaban: ${f.answer}${f.linkUrl ? ` (${f.linkUrl})` : ''}`)
@@ -265,10 +322,13 @@ export const Minbur: React.FC = () => {
       case 'floortime-tukar':
         return {
           lines: [
-            'Untuk pindah atau tukar jadwal floor time, ajukan lewat formulir request di halaman Floor Time.',
-            'Buka jadwal Anda di "Jadwal saya", lalu klik Pindah pada tanggal yang ingin diubah — formulirnya terisi otomatis. Admin akan memproses request Anda.'
+            'Untuk sementara, request pindah/tukar jadwal floor time belum dibuka di portal.',
+            'Silakan hubungi tim operasional untuk perubahan jadwal. Jadwal lengkap 1 bulan bisa dilihat di halaman Floor Time.'
           ],
-          links: [{ label: 'Buka halaman Floor Time', href: '#floortime' }]
+          links: [
+            { label: 'WhatsApp Operasional', href: waLink(ops), external: true },
+            { label: 'Buka halaman Floor Time', href: '#floortime' }
+          ]
         };
       case 'messenger': {
         const courier = OFFICE_STAFF_CONTACTS.find((c) => c.division === 'MESSENGER');
@@ -350,8 +410,12 @@ export const Minbur: React.FC = () => {
           ref={panelRef}
           role="dialog"
           aria-label="Chat Epigram"
-          style={panelPos ? { left: panelPos.left, bottom: panelPos.bottom } : undefined}
-          className="fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-stone-50 sm:inset-auto sm:h-[min(560px,calc(100dvh-10rem))] sm:w-[360px] sm:rounded-2xl sm:bg-white/60 sm:shadow-2xl sm:ring-1 sm:ring-white/60 sm:backdrop-blur-xl"
+          style={!embedded && panelPos ? { left: panelPos.left, bottom: panelPos.bottom } : undefined}
+          className={
+            embedded
+              ? 'flex h-[min(680px,calc(100dvh-13rem))] min-h-[420px] w-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200'
+              : 'fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-stone-50 sm:inset-auto sm:h-[min(560px,calc(100dvh-10rem))] sm:w-[360px] sm:rounded-2xl sm:bg-white/60 sm:shadow-2xl sm:ring-1 sm:ring-white/60 sm:backdrop-blur-xl'
+          }
         >
           <div className="flex items-center gap-3 bg-slate-950 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white sm:bg-slate-950/80 sm:backdrop-blur">
             <Avatar size="md" />
@@ -359,14 +423,14 @@ export const Minbur: React.FC = () => {
               <p className="text-sm font-bold">Epigram</p>
               <p className="text-[11px] text-slate-400">Asisten Brighton HUB Cibubur</p>
             </div>
-            <button
+            {!embedded && (<button
               type="button"
               aria-label="Tutup chat"
               onClick={() => setOpen(false)}
               className="grid h-10 w-10 place-items-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white sm:h-8 sm:w-8"
             >
               <X className="h-5 w-5 sm:h-4 sm:w-4" />
-            </button>
+            </button>)}
           </div>
 
           <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-3 py-4" aria-live="polite">
@@ -423,7 +487,7 @@ export const Minbur: React.FC = () => {
             )}
           </div>
 
-          <div className="border-t border-slate-200 bg-white pb-[calc(env(safe-area-inset-bottom)+4.5rem)] sm:border-white/60 sm:bg-white/50 sm:pb-0">
+          <div className={embedded ? 'border-t border-slate-200 bg-white' : 'border-t border-slate-200 bg-white pb-[calc(env(safe-area-inset-bottom)+4.5rem)] sm:border-white/60 sm:bg-white/50 sm:pb-0'}>
             <div className="flex gap-1.5 overflow-x-auto px-3 pt-2.5 pb-1 [scrollbar-width:none]">
               {QUICK_QUESTIONS.map((q) => (
                 <button
@@ -465,7 +529,38 @@ export const Minbur: React.FC = () => {
         </div>
       )}
 
-      <SiO handle={catRef} open={open} onOpen={() => setOpen(true)} onClose={() => setOpen(false)} />
+      {!embedded && greeting && !open && greetPos && (
+        <div
+          role="status"
+          className="fixed z-40 w-[min(280px,calc(100vw-16px))] animate-[greet-in_.35s_ease-out] motion-reduce:animate-none"
+          style={{ left: greetPos.left, bottom: greetPos.bottom }}
+        >
+          <div className="relative rounded-2xl rounded-bl-md bg-white px-3.5 py-2.5 pr-8 text-[13px] leading-snug text-slate-800 shadow-lg ring-1 ring-amber-200">
+            <button
+              type="button"
+              onClick={() => {
+                setGreeting(null);
+                setOpen(true);
+              }}
+              translate="no"
+              className="notranslate text-left cursor-pointer"
+            >
+              <span className="block text-[11px] font-bold text-amber-700">Epigram</span>
+              {greeting}
+            </button>
+            <button
+              type="button"
+              aria-label="Tutup sapaan"
+              onClick={() => setGreeting(null)}
+              className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+            <span aria-hidden="true" className="absolute -bottom-1.5 left-5 h-3 w-3 rotate-45 bg-white ring-1 ring-amber-200 [clip-path:polygon(100%_0,100%_100%,0_100%)]" />
+          </div>
+        </div>
+      )}
+      {!embedded && <SiO handle={catRef} open={open} onOpen={() => { setGreeting(null); setOpen(true); }} onClose={() => setOpen(false)} />}
     </>
   );
 };

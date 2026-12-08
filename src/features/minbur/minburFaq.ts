@@ -248,15 +248,18 @@ export function answerAnniversary(foundedIso: string, today: string): MinburAnsw
 export const NAVIGATION_ANSWER: MinburAnswer = {
   lines: [
     'Yang bisa Anda temukan di portal ini:',
-    '• Beranda: floor time hari ini, pengumuman, order messenger, ulang tahun.',
-    '• Floor Time: jadwal lengkap, Jadwal saya (+ simpan ke kalender), dan formulir pindah/tukar jadwal.',
-    '• Business Manager per unit, Kontak staf, serta Jam & lokasi kantor.',
+    '• Beranda: floor time hari ini, pengumuman, pencapaian kantor, pendaftaran Training Brighton, Tim Inti & Contact Support, jam & lokasi.',
+    '• Epigram: edit & kompres foto, deskripsi listing, tanda tangan PDF, dan Tanya Epigram.',
+    '• Floor Time: jadwal lengkap 1 bulan dan kehadiran bulan lalu.',
+    '• Insight Properti: indeks harga properti BI, pasar rumah baru, simulasi KPR, insentif PPN, dan data closing kantor.',
+    '• Business Manager per unit.',
     'Tanyakan saja ke Epigram, misalnya "siapa jaga besok?" atau "BM Warrior siapa?".'
   ],
   links: [
     { label: 'Floor Time', href: '#floortime' },
+    { label: 'Insight Properti', href: '#insight-properti' },
     { label: 'Business Manager', href: '#business-manager' },
-    { label: 'Kontak staf', href: '#kontak-staf' },
+    { label: 'Tim Inti', href: '#kontak-staf' },
     { label: 'Jam & lokasi', href: '#jam-operasional' }
   ]
 };

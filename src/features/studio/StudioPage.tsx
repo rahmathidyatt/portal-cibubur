@@ -15,7 +15,9 @@ import {
   Lock,
   PenLine,
   Crop,
-  ImageIcon
+  ImageIcon,
+  FilePen,
+  MessagesSquare
 } from 'lucide-react';
 import { useAdmin } from '../../hooks/useAdmin';
 import { useToast } from '../../hooks/useToast';
@@ -23,6 +25,8 @@ import { aiErrorMessage, studioFind, studioFlyerText, studioListingText } from '
 import { compressToTarget, formatBytes } from './compress';
 import { CropTool } from './CropTool';
 import { SignPdfTool } from './SignPdfTool';
+import { DocEditTool } from './DocEditTool';
+import { Minbur } from '../minbur/Minbur';
 import { blurMasked, DEFAULT_ENHANCE, dilate, enhance, inpaint, type Box, type EnhanceOptions } from './imageOps';
 import {
   canvasToBlob,
@@ -52,15 +56,17 @@ import {
   type MaskHandle
 } from './StudioShared';
 
-type Tool = 'foto' | 'flyer' | 'listing' | 'ukuran' | 'ttd';
+type Tool = 'foto' | 'flyer' | 'listing' | 'ukuran' | 'ttd' | 'tanya' | 'dokumen';
 type PhotoTool = 'hd' | 'edit' | 'crop';
 
 /** Flyer disembunyikan sementara (kodenya tetap ada); tambahkan lagi ke TOOLS untuk memunculkannya. */
-const TOOLS: { id: Tool; label: string; Icon: React.FC<{ className?: string }> }[] = [
+const TOOLS: { id: Tool; label: string; Icon: React.FC<{ className?: string }>; adminOnly?: boolean }[] = [
   { id: 'foto', label: 'Edit foto', Icon: ImageIcon },
   { id: 'listing', label: 'Deskripsi listing', Icon: FileText },
   { id: 'ukuran', label: 'Kompres foto', Icon: Minimize2 },
-  { id: 'ttd', label: 'Tanda tangan PDF', Icon: PenLine }
+  { id: 'ttd', label: 'Tanda tangan PDF', Icon: PenLine },
+  { id: 'tanya', label: 'Tanya Epigram', Icon: MessagesSquare },
+  { id: 'dokumen', label: 'Edit dokumen', Icon: FilePen, adminOnly: true }
 ];
 
 const PHOTO_TOOLS: { id: PhotoTool; label: string; Icon: React.FC<{ className?: string }> }[] = [
@@ -96,11 +102,13 @@ const EMPTY_FORM: PropertyForm = {
   agentWa: ''
 };
 
-/** Menu Studio Agen (terbuka untuk umum; fitur AI Gemini khusus staf): alat bantu foto & materi promosi listing. */
+/** Menu Epigram (dulu Studio Agen) (terbuka untuk umum; fitur AI Gemini khusus staf): alat bantu foto & materi promosi listing. */
 export const StudioPage: React.FC = () => {
   const [tool, setTool] = useState<Tool>('foto');
   const [photoTool, setPhotoTool] = useState<PhotoTool>('hd');
   const [form, setForm] = useState<PropertyForm>(EMPTY_FORM);
+  const { isAdmin } = useAdmin();
+  const tools = TOOLS.filter((t) => !t.adminOnly || isAdmin);
 
   useEffect(() => {
     void loadFonts();
@@ -110,10 +118,10 @@ export const StudioPage: React.FC = () => {
     <section className="min-h-[70vh]">
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6 py-8 sm:py-10">
         <p className="text-xs text-slate-500">Alat bantu agen</p>
-        <h1 className="mt-1 text-2xl font-bold text-slate-950">Studio Agen</h1>
+        <h1 className="mt-1 text-2xl font-bold text-slate-950">Epigram</h1>
 
-        <div role="tablist" aria-label="Alat Studio Agen" className="mt-6 flex gap-2 overflow-x-auto pb-1">
-          {TOOLS.map(({ id, label: text, Icon }) => (
+        <div role="tablist" aria-label="Alat Epigram" className="mt-6 flex gap-2 overflow-x-auto pb-1">
+          {tools.map(({ id, label: text, Icon }) => (
             <button
               key={id}
               type="button"
@@ -170,6 +178,19 @@ export const StudioPage: React.FC = () => {
           <div hidden={tool !== 'ttd'}>
             <SignPdfTool />
           </div>
+          {tool === 'tanya' && (
+            <div>
+              <p className="mb-3 text-sm text-slate-600">
+                Tanya apa saja seputar properti dan kantor: jadwal floor time, kontak, Business Manager, data harga properti BI, KPR, pajak, sampai istilah legalitas.
+              </p>
+              <Minbur embedded />
+            </div>
+          )}
+          {isAdmin && (
+            <div hidden={tool !== 'dokumen'}>
+              <DocEditTool />
+            </div>
+          )}
         </div>
       </div>
     </section>

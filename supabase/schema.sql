@@ -1223,3 +1223,109 @@ begin
 end $$;
 revoke all on function public.set_messenger_order_status(bigint, text) from public, anon;
 grant execute on function public.set_messenger_order_status(bigint, text) to authenticated;
+
+-- ===================================================================
+-- Kontak beranda: Tim Inti (staf + foto) & Contact Support. Hanya super admin yang mengubah.
+-- ===================================================================
+create table if not exists public.office_contacts (
+  id              text primary key default gen_random_uuid()::text,
+  kind            text not null check (kind in ('tim', 'support')),
+  sort            int  not null default 0,
+  title           text not null check (char_length(trim(title)) between 2 and 60),
+  title_en        text not null default '' check (char_length(title_en) <= 60),
+  name            text not null default '' check (char_length(name) <= 80),
+  scope           text not null default '' check (char_length(scope) <= 120),
+  scope_en        text not null default '' check (char_length(scope_en) <= 120),
+  phone_display   text not null check (char_length(trim(phone_display)) between 6 and 24),
+  whatsapp_number text not null check (whatsapp_number ~ '^62[0-9]{8,13}$'),
+  default_message text not null default '' check (char_length(default_message) <= 400),
+  photo_url       text check (photo_url is null or (photo_url like 'data:image/%' and char_length(photo_url) < 400000)),
+  updated_at      timestamptz not null default now()
+);
+alter table public.office_contacts enable row level security;
+drop policy if exists "public read office contacts" on public.office_contacts;
+create policy "public read office contacts" on public.office_contacts for select using (true);
+drop policy if exists "super admin write office contacts" on public.office_contacts;
+create policy "super admin write office contacts" on public.office_contacts for all to authenticated
+  using (public.is_super_admin()) with check (public.is_super_admin());
+grant select on public.office_contacts to anon, authenticated;
+grant insert, update, delete on public.office_contacts to authenticated;
+insert into public.office_contacts (id, kind, sort, title, title_en, name, scope, scope_en, phone_display, whatsapp_number, default_message)
+select * from (values
+  ('staff-ops', 'tim', 1, 'OPERASIONAL', 'OPERATIONS', 'Rahmat Hidayat (Amat)', '', '', '+62 821-2496-2159', '6282124962159', 'Halo Mas Amat (Operasional Brighton HUB Cibubur), saya ingin berkoordinasi mengenai layanan operasional kantor.'),
+  ('staff-finance', 'tim', 2, 'FINANCE', 'FINANCE', 'Hania Sari (Hania)', '', '', '+62 877-8486-5791', '6287784865791', 'Halo Mbak Hania (Finance Brighton HUB Cibubur), saya ingin melakukan konfirmasi terkait administrasi keuangan.'),
+  ('staff-courier', 'tim', 3, 'MESSENGER', 'MESSENGER', 'Apriansyah Ilyas (Apry)', '', '', '+62 895-3911-96166', '62895391196166', 'Halo Mas Apry (Messenger Brighton HUB Cibubur), saya ingin menjadwalkan pengiriman / penjemputan dokumen.'),
+  ('support-hrd', 'support', 1, 'HRD', 'HR', '', 'Kekaryawanan', 'Employment', '+62 812-3051-3989', '6281230513989', 'Halo HRD Brighton, saya dari Brighton HUB Cibubur ingin bertanya mengenai kekaryawanan.'),
+  ('support-ops', 'support', 2, 'Tim Operasional', 'Operations Team', '', 'Keagenan, Banner, Listing & Merchandise', 'Agency, Banners, Listings & Merchandise', '+62 811-3009-188', '628113009188', 'Halo Tim Operasional Brighton, saya dari Brighton HUB Cibubur ingin bertanya.'),
+  ('support-finance', 'support', 3, 'Tim Finance', 'Finance Team', '', 'UTJ, Komisi & MOU', 'Booking Fee (UTJ), Commission & MOU', '+62 821-4348-6651', '6282143486651', 'Halo Tim Finance Brighton, saya dari Brighton HUB Cibubur ingin bertanya.'),
+  ('support-care', 'support', 4, 'Brighton Care', 'Brighton Care', '', 'Pengaduan, Keluhan, Kritik dan Saran', 'Complaints, Feedback & Suggestions', '+62 811-3009-817', '628113009817', 'Halo Brighton Care, saya dari Brighton HUB Cibubur ingin menyampaikan masukan.')
+) as v(id, kind, sort, title, title_en, name, scope, scope_en, phone_display, whatsapp_number, default_message)
+where not exists (select 1 from public.office_contacts);
+
+
+
+-- ===================================================================
+-- Harga properti resmi (SHPR Bank Indonesia) untuk tab Insight Properti.
+-- Hanya dibaca publik; diisi pembaruan terjadwal (service role), tidak lewat browser.
+-- ===================================================================
+create table if not exists public.property_price_index (
+  period     text not null check (period ~ '^[0-9]{4}-Q[1-4]$'),
+  region     text not null check (char_length(region) between 2 and 60),
+  house_type text not null check (house_type in ('total', 'kecil', 'menengah', 'besar')),
+  value      numeric(8, 2) not null check (value > 0),
+  primary key (period, region, house_type)
+);
+create table if not exists public.property_price_releases (
+  period      text primary key check (period ~ '^[0-9]{4}-Q[1-4]$'),
+  title       text not null,
+  released_on date not null,
+  ihpr_yoy    numeric(6, 2) not null,
+  sales_yoy   numeric(6, 2),
+  kpr_share   numeric(6, 2),
+  source_url  text not null check (source_url like 'https://www.bi.go.id/%'),
+  created_at  timestamptz not null default now()
+);
+alter table public.property_price_index enable row level security;
+alter table public.property_price_releases enable row level security;
+drop policy if exists "public read price index" on public.property_price_index;
+create policy "public read price index" on public.property_price_index for select using (true);
+drop policy if exists "public read price releases" on public.property_price_releases;
+create policy "public read price releases" on public.property_price_releases for select using (true);
+grant select on public.property_price_index, public.property_price_releases to anon, authenticated;
+
+-- ===================================================================
+-- Beranda: daftar Training Brighton dari Rekap Training (training_agents).
+-- Publik hanya menerima nama, batch, dan status warna — tidak pernah nilai.
+-- Batch hilang 7 hari setelah tanggal selesai.
+-- ===================================================================
+create or replace function public.public_training_roster()
+returns table (batch_start date, batch_end date, name text, status text)
+language sql stable security definer set search_path = public as $$
+  with entries as (
+    select a.id, a.name, a.scores, e.value #>> '{}' as d, e.kind, e.sid
+    from public.training_agents a
+    cross join lateral (
+      select key as sid, value, 'pending' as kind from jsonb_each(a.pending)
+      union all
+      select key, value, 'scored' from jsonb_each(coalesce(a.scored_batch, '{}'::jsonb))
+    ) e
+  ),
+  agg as (
+    select name, d::date as bs,
+      bool_or(kind = 'pending') as has_pending,
+      bool_and(kind = 'pending' or coalesce((scores ->> sid)::numeric, 0) >= 60) as all_pass
+    from entries
+    where d ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+    group by id, name, d
+  )
+  select g.bs,
+    coalesce((select b.end_date from public.training_batch b where b.id = 1 and b.start_date = g.bs), g.bs + 3) as be,
+    g.name,
+    case when g.has_pending then 'terdaftar' when g.all_pass then 'lulus' else 'belum-lulus' end
+  from agg g
+  where coalesce((select b.end_date from public.training_batch b where b.id = 1 and b.start_date = g.bs), g.bs + 3) + 7
+        >= (now() at time zone 'Asia/Jakarta')::date
+  order by g.bs desc, g.name;
+$$;
+revoke all on function public.public_training_roster() from public;
+grant execute on function public.public_training_roster() to anon, authenticated;

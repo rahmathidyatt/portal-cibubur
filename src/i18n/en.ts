@@ -71,6 +71,17 @@ export const EN_DICTIONARY: Record<string, string> = {
 
   // Kontak staf
   'Kontak staf kantor': 'Office staff contacts',
+  'Tim Inti': 'Core Team',
+  'Insight Properti': 'Property Insights',
+  'Agen baru': 'New agents',
+  'Pendaftaran Training Brighton': 'Brighton Training Registration',
+  Terdaftar: 'Registered',
+  Lulus: 'Passed',
+  'Belum lulus': 'Not passed yet',
+  'Data resmi Bank Indonesia': 'Official Bank Indonesia data',
+  'Ganti foto': 'Change photo',
+  'Unggah foto': 'Upload photo',
+  'Menyimpan foto…': 'Saving photo…',
   'Chat WhatsApp': 'Chat on WhatsApp',
   OPERASIONAL: 'OPERATIONS',
   MESSENGER: 'MESSENGER',
@@ -138,8 +149,8 @@ export const EN_DICTIONARY: Record<string, string> = {
   'Tutup chat Epigram': 'Close Epigram chat',
   'Asisten Brighton HUB Cibubur': 'Brighton HUB Cibubur assistant',
   'Halo! Saya Epigram, asisten Brighton HUB Cibubur 👋': "Hi! I'm Epigram, the Brighton HUB Cibubur assistant 👋",
-  'Tanya apa saja seputar kantor: floor time, jam kantor, Business Manager, ulang tahun, pengumuman, order messenger, kontak staf, dan lainnya. Pilih pertanyaan di bawah atau ketik saja.':
-    'Ask anything about the office: floor time, office hours, Business Managers, birthdays, announcements, messenger orders, staff contacts and more. Pick a question below or just type.',
+  'Tanya apa saja seputar kantor dan properti: floor time, jam kantor, Business Manager, kontak, pengumuman, data harga properti BI, KPR, pajak, sampai istilah legalitas. Pilih pertanyaan di bawah atau ketik saja.':
+    'Ask anything about the office and property: floor time, office hours, Business Managers, contacts, announcements, BI property price data, mortgages, taxes and legal terms. Pick a question below or just type.',
   'Tanya Epigram…': 'Ask Epigram…',
   'Epigram sedang mengetik…': 'Epigram is typing…',
   'Jaga besok': "Tomorrow's duty",

@@ -25,7 +25,7 @@ import {
 import { BookingConflictError, getBookingStore, isOwnBooking } from '../services/bookingStore';
 import { useAdmin } from '../hooks/useAdmin';
 import { ConfirmCancelButton } from './ConfirmCancelButton';
-import { PublishedFloorTime } from '../features/floortime/PublishedFloorTime';
+import { FloorTimeMonth } from '../features/floortime/FloorTimeMonth';
 import { FEATURES } from '../data/features';
 
 type BookingTab = 'dealing-room-1' | 'dealing-room-2' | 'floortime';
@@ -346,7 +346,7 @@ export const ReservationPage: React.FC<ReservationPageProps> = ({
   const pageTitle = view === 'floortime' ? 'Floor Time' : 'Reservasi Dealing Room';
   const pageIntro =
     view === 'floortime'
-      ? 'Jadwal floor time bulanan dari kantor. Cek jadwal Anda dan ajukan perubahan sebelum batas waktu.'
+      ? 'Jadwal floor time 1 bulan penuh dari kantor, beserta kehadiran bulan lalu.'
       : 'Pesan ruang diskusi klien per sesi 2 jam.';
 
   return (
@@ -375,7 +375,8 @@ export const ReservationPage: React.FC<ReservationPageProps> = ({
         {view === 'floortime' && (
           <>
             <div className="mt-6">
-              <PublishedFloorTime />
+              {/* Sementara tanpa request jadwal: kalender 1 bulan + kehadiran bulan lalu. Request (PublishedFloorTime) dimunculkan lagi nanti. */}
+              <FloorTimeMonth />
             </div>
             {FEATURES.floortimeRegistration && (
               <>

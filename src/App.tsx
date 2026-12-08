@@ -18,6 +18,8 @@ import {
 import { TodayOverview } from './components/TodayOverview';
 import { BusinessManagers } from './components/BusinessManagers';
 import { Achievements } from './features/achievements/Achievements';
+import { TrainingRoster } from './features/training/TrainingRoster';
+import { PropertyInsightPage } from './features/insight/PropertyInsightPage';
 import { StaffWhatsAppDirectory } from './components/StaffWhatsAppDirectory';
 import { OfficeHoursLocation } from './components/OfficeHoursLocation';
 import { Minbur } from './features/minbur/Minbur';
@@ -30,7 +32,6 @@ import { TrackingPage } from './features/training/TrackingPage';
 import { ClosingRecapPage } from './features/closing/ClosingRecapPage';
 import { MedproRecapPage } from './features/medpro/MedproRecapPage';
 import { ReservationPage } from './components/ReservationPage';
-import { ReservationMenu, RESERVATION_LINKS } from './components/ReservationMenu';
 import { AdminShell } from './components/AdminShell';
 import { MESSENGER_HOME, MESSENGER_ROUTES, useMyRole } from './features/kantor/role';
 import { ValuesBand } from './components/ValuesBand';
@@ -70,15 +71,17 @@ import { useAutoTranslate } from './i18n/AutoTranslate';
 import { AdminProvider, useAdmin } from './hooks/useAdmin';
 import { ToastProvider } from './hooks/useToast';
 import { isStaffRoute, useHashRoute, type PortalRoute } from './hooks/useHashRoute';
-import { useActiveSection } from './hooks/useActiveSection';
+import { FEATURES } from './data/features';
 import { AccessibilityMenu } from './features/a11y/AccessibilityMenu';
-import { CursorSmoke } from './components/CursorSmoke';
 
-const NAV_LINKS = [
-  { href: '#beranda', label: 'Beranda' },
-  { href: '#business-manager', label: 'Business Manager' },
-  { href: '#kontak-staf', label: 'Kontak staf' },
-  { href: '#jam-operasional', label: 'Jam & lokasi' }
+/** Menu utama (urut kiri ke kanan). Reservasi (Dealing Room) tampil bila fiturnya dinyalakan. */
+const NAV_LINKS: { href: string; route: PortalRoute; label: string }[] = [
+  { href: '#beranda', route: 'beranda', label: 'Beranda' },
+  { href: '#epigram', route: 'epigram', label: 'Epigram' },
+  { href: '#floortime', route: 'floortime', label: 'Floor Time' },
+  { href: '#insight-properti', route: 'insight-properti', label: 'Insight Properti' },
+  { href: '#business-manager', route: 'business-manager', label: 'Business Manager' },
+  ...(FEATURES.dealingRoom ? [{ href: '#dealing-room', route: 'dealing-room' as PortalRoute, label: 'Reservasi' }] : [])
 ];
 
 export default function App() {
@@ -119,12 +122,11 @@ function PortalApp() {
   const { lang } = useLang();
   const onStaffRoute = isStaffRoute(route);
   const onNotes = route === 'notes';
-  const onStudio = route === 'studio';
+  const onStudio = route === 'epigram';
   // Terjemahan hanya untuk dashboard publik; area admin & Notes tetap Bahasa Indonesia.
   useAutoTranslate(lang === 'en' && !onStaffRoute && !onNotes);
 
   // Menu header yang menyala mengikuti bagian beranda yang sedang tampil.
-  const activeSection = useActiveSection(route === 'beranda');
 
   // Tutup menu HP setiap kali berpindah halaman.
   useEffect(() => setMobileMenuOpen(false), [route]);
@@ -136,8 +138,9 @@ function PortalApp() {
 
   const opsStaff = OFFICE_STAFF_CONTACTS[0];
 
-  // Latar kaca + cincin: beranda, Studio Agen, dan halaman reservasi (Floor Time / Dealing Room).
-  const onHome = route === 'beranda' || onStudio || route === 'floortime' || route === 'dealing-room';
+  // Latar kaca + cincin: halaman publik (beranda, Epigram, Insight Properti, Business Manager, Floor Time / Dealing Room).
+  const onHome =
+    route === 'beranda' || onStudio || route === 'floortime' || route === 'dealing-room' || route === 'insight-properti' || route === 'business-manager';
 
   return (
     <div className={`min-h-screen flex flex-col text-slate-900 ${onHome ? 'relative isolate' : 'bg-white'}`}>
@@ -151,12 +154,16 @@ function PortalApp() {
       {onHome && (
         <div aria-hidden="true" className="glass-rings">
           <span className="glass-ring glass-ring-1" />
-          <span className="glass-ring glass-ring-2" />
-          <span className="glass-ring glass-ring-3" />
-          <span className="glass-ring glass-ring-4" />
+          {/* Halaman selain beranda pendek: cincin lain bisa bertabrakan, jadi cukup satu. */}
+          {route === 'beranda' && (
+            <>
+              <span className="glass-ring glass-ring-2" />
+              <span className="glass-ring glass-ring-3" />
+              <span className="glass-ring glass-ring-4" />
+            </>
+          )}
         </div>
       )}
-      <CursorSmoke />
       <header
         className={`sticky top-0 z-40 border-b ${
           onHome ? 'bg-white/60 backdrop-blur-xl backdrop-saturate-150 border-white/80' : 'bg-white/95 backdrop-blur border-slate-200'
@@ -171,27 +178,12 @@ function PortalApp() {
             aria-label="Navigasi utama"
             className="hidden lg:flex items-center gap-0.5 xl:gap-1.5 whitespace-nowrap text-sm font-semibold text-slate-600"
           >
-            <a
-              href={NAV_LINKS[0].href}
-              aria-current={activeSection === 'beranda' ? 'location' : undefined}
-              className={`nav-pill ${activeSection === 'beranda' ? 'nav-pill-on' : ''}`}
-            >
-              {NAV_LINKS[0].label}
-            </a>
-            <a
-              href="#studio"
-              aria-current={onStudio ? 'page' : undefined}
-              className={`nav-pill ${onStudio ? 'nav-pill-on' : ''}`}
-            >
-              Studio Agen
-            </a>
-            <ReservationMenu route={route} />
-            {NAV_LINKS.slice(1).map((link) => (
+            {NAV_LINKS.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
-                aria-current={activeSection === link.href.slice(1) ? 'location' : undefined}
-                className={`nav-pill ${activeSection === link.href.slice(1) ? 'nav-pill-on' : ''}`}
+                aria-current={route === link.route ? 'page' : undefined}
+                className={`nav-pill ${route === link.route ? 'nav-pill-on' : ''}`}
               >
                 {link.label}
               </a>
@@ -253,31 +245,8 @@ function PortalApp() {
             aria-label="Navigasi seluler"
             className="lg:hidden border-t border-slate-200 bg-white px-4 py-3 flex flex-col text-sm font-semibold text-slate-700"
           >
-            <a href="#beranda" onClick={() => setMobileMenuOpen(false)} className="py-2 hover:text-slate-950">
-              Beranda
-            </a>
-            <a href="#studio" onClick={() => setMobileMenuOpen(false)} className="py-2 hover:text-slate-950">
-              Studio Agen
-            </a>
-            {RESERVATION_LINKS.length > 1 && <p className="pt-2 pb-1 text-xs font-semibold text-slate-500">Reservasi</p>}
-            {RESERVATION_LINKS.map(({ href, label, Icon }) => (
-              <a
-                key={href}
-                href={href}
-                onClick={() => setMobileMenuOpen(false)}
-                className={`py-2 inline-flex items-center gap-2 hover:text-slate-950 ${RESERVATION_LINKS.length > 1 ? 'pl-3' : ''}`}
-              >
-                <Icon className="w-4 h-4 text-amber-600" />
-                {label}
-              </a>
-            ))}
-            {NAV_LINKS.slice(1).map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-2 hover:text-slate-950"
-              >
+            {NAV_LINKS.map((link) => (
+              <a key={link.href} href={link.href} onClick={() => setMobileMenuOpen(false)} className="py-2 hover:text-slate-950">
                 {link.label}
               </a>
             ))}
@@ -325,10 +294,14 @@ function PortalApp() {
           <>
             <TodayOverview />
             <Achievements />
-            <BusinessManagers />
-            <StaffWhatsAppDirectory contacts={OFFICE_STAFF_CONTACTS} />
+            <TrainingRoster />
+            <StaffWhatsAppDirectory />
             <OfficeHoursLocation weeklyHours={WEEKLY_OFFICE_HOURS} />
           </>
+        ) : route === 'insight-properti' ? (
+          <PropertyInsightPage />
+        ) : route === 'business-manager' ? (
+          <BusinessManagers />
         ) : onStudio ? (
           <Suspense fallback={<div className="min-h-[60vh]" aria-label="Memuat" />}>
             <StudioPage />
@@ -373,7 +346,7 @@ function PortalApp() {
 
       <LoginDialog open={loginOpen} onClose={handleCloseLogin} />
 
-      <SiteFooter isAdmin={isAdmin} onLogin={() => setLoginOpen(true)} glass={onHome} />
+      <SiteFooter isAdmin={isAdmin} onLogin={() => setLoginOpen(true)} glass={onHome} staff={isStaffRoute(route)} />
       {isAdmin && (
         <Suspense fallback={null}>
           <JinglePlayer />
@@ -464,47 +437,54 @@ function StaffPage({ route }: { route: PortalRoute }) {
   }
 }
 
-/** Footer: identitas kantor + tanggal berdiri (ulang tahun kantor). */
-function SiteFooter({ isAdmin, onLogin, glass }: { isAdmin: boolean; onLogin: () => void; glass?: boolean }) {
+/** Footer: identitas kantor + tanggal berdiri. Pengunjung: baris tipis; area admin: semboyan staf CHASE. */
+function SiteFooter({ isAdmin, onLogin, glass, staff }: { isAdmin: boolean; onLogin: () => void; glass?: boolean; staff?: boolean }) {
   const today = todayInJakarta();
   const anniv = officeAnniversary(OFFICE_IDENTITY.foundedDate, today);
+  const copyright = (
+    <span>
+      © {today.slice(0, 4)} {OFFICE_IDENTITY.name} · Centrum Cibubur
+    </span>
+  );
+  const login = !isAdmin && (
+    <button type="button" onClick={onLogin} className="inline-flex items-center gap-1 font-semibold text-neutral-900 hover:text-black cursor-pointer">
+      <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+      Masuk staf
+    </button>
+  );
+  /* Info ulang tahun kantor hanya tampil seminggu menjelang & pada harinya. */
+  const annivNote = (anniv.isToday || anniv.daysUntil <= 7) && (
+    <span className={anniv.isToday ? 'font-semibold text-amber-800' : undefined}>
+      {anniv.isToday
+        ? `Hari ini ulang tahun ke-${anniv.age} kantor`
+        : `Berdiri sejak 3 Mei 2023 · ulang tahun ke-${anniv.nextAge} ${anniv.daysUntil === 1 ? 'besok' : `${anniv.daysUntil} hari lagi`}`}
+    </span>
+  );
+
+  if (!staff) {
+    return (
+      <footer className={glass ? 'border-t border-white/80' : 'border-t border-slate-200'}>
+        {/* Di HP digeser ke kanan supaya tidak tertutup tombol bulat melayang di kiri bawah. */}
+        <div className="max-w-[1140px] mx-auto pl-[68px] pr-3 py-4 sm:px-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-700">
+          {copyright}
+          {login}
+          {annivNote}
+        </div>
+      </footer>
+    );
+  }
+
   return (
     <footer className={glass ? 'border-t border-white/80' : 'border-t border-slate-200'}>
-      {/* Nilai CHASE selalu paling bawah halaman; baris info ada di dalam pitanya. */}
+      {/* Semboyan staf CHASE paling bawah halaman admin; baris info ada di dalam pitanya. */}
       <ValuesBand>
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-neutral-800">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>
-            © {today.slice(0, 4)} {OFFICE_IDENTITY.name} · Centrum Cibubur
-          </span>
-          {!isAdmin && (
-            <button
-              type="button"
-              onClick={onLogin}
-              className="inline-flex items-center gap-1 font-semibold text-neutral-900 hover:text-black cursor-pointer"
-            >
-              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-              Masuk staf
-            </button>
-          )}
-        </p>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {/* Info ulang tahun kantor hanya tampil seminggu menjelang & pada harinya. */}
-        {(anniv.isToday || anniv.daysUntil <= 7) && (
-          <p className="inline-flex items-center gap-1.5">
-            {anniv.isToday ? (
-              <span className="font-semibold text-amber-800">{`Hari ini ulang tahun ke-${anniv.age} kantor`}</span>
-            ) : (
-              <span>
-                {`Berdiri sejak 3 Mei 2023 · ulang tahun ke-${anniv.nextAge} ${
-                  anniv.daysUntil === 1 ? 'besok' : `${anniv.daysUntil} hari lagi`
-                }`}
-              </span>
-            )}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-neutral-800">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {copyright}
+            {login}
           </p>
-        )}
+          {annivNote && <p className="inline-flex items-center gap-1.5">{annivNote}</p>}
         </div>
-      </div>
       </ValuesBand>
     </footer>
   );

@@ -181,14 +181,16 @@ Aturan:
 1. Topik yang boleh dijawab HANYA: (a) seputar kantor Brighton HUB Cibubur, (b) dunia real estate/properti (jual-beli, sewa, KPR, sertifikat SHM/HGB/AJB, pajak properti, tips agen properti). Pertanyaan di luar itu: tolak dengan sopan dalam 1 kalimat dan arahkan kembali ke topik kantor/properti.
 2. Fakta tentang kantor (jadwal floor time, jam, kontak, nama BM, pengumuman, ulang tahun, link) WAJIB diambil dari DATA PORTAL di bawah. Jangan mengarang nama, nomor, tanggal, atau jadwal. Bila datanya tidak ada, katakan belum tahu dan sarankan menghubungi tim operasional.
 3. Penanya sering mengetik singkat, salah ketik, singkatan, atau bahkan 1–2 huruf. Tebak maksud yang paling mungkin dari DATA PORTAL dan langsung jawab. Bila masih benar-benar ambigu, ajukan 1 pertanyaan balik singkat dengan 2–3 pilihan (mis. "Maksudnya Floor Time, Jam kantor, atau Kontak staf?").
-4. Untuk pengetahuan umum properti, jawab ringkas dan praktis; sebutkan bahwa detail resmi sebaiknya dicek ke notaris/bank/BM bila menyangkut angka atau hukum.
-5. Jawab dalam ${lang === 'en' ? 'bahasa Inggris' : 'bahasa Indonesia'} yang ramah dan profesional, teks biasa tanpa markdown, maksimal sekitar 5 kalimat. Boleh memakai baris baru untuk daftar singkat.
+4. Untuk pengetahuan umum properti (istilah, proses, dokumen, tips), jawab ringkas dan praktis; sebutkan bahwa detail resmi sebaiknya dicek ke notaris/bank/BM bila menyangkut angka atau hukum.
+5. ANGKA PASAR (harga, indeks harga, kenaikan harga, suku bunga, BI-Rate, pajak, data penjualan/closing) HANYA boleh diambil dari bagian "Insight Properti" / "Closing" di DATA PORTAL, sebutkan sumber & periodenya. Jangan pernah mengarang atau memperkirakan angka sendiri. Bila ditanya harga rata-rata dalam rupiah (mis. "harga rata-rata rumah di Jakarta"), jelaskan jujur bahwa data rupiah resmi per kota tidak tersedia, lalu berikan indeks BI wilayah terkait (Jakarta = Jabodebek-Banten) dan arahkan ke menu Insight Properti.
+6. Jangan membahas menu atau data admin/staf yang tidak dipublikasikan (rekap internal, nilai training, nota, laporan staf). Bila ditanya, katakan itu informasi internal kantor.
+7. Jawab dalam ${lang === 'en' ? 'bahasa Inggris' : 'bahasa Indonesia'} yang ramah dan profesional, teks biasa tanpa markdown, maksimal sekitar 5 kalimat. Boleh memakai baris baru untuk daftar singkat.
 
 Keluarkan JSON: {"answer": "<jawaban>"}`;
 
 async function handleChat(body: Record<string, unknown>, log: CallLog): Promise<Response> {
   const question = String(body.question ?? '').trim().slice(0, 300);
-  const context = String(body.context ?? '').slice(0, 20000);
+  const context = String(body.context ?? '').slice(0, 40000);
   const lang = body.lang === 'en' ? 'en' : 'id';
   if (!question) return json({ error: 'empty' }, 400);
   const out = (await gemini(

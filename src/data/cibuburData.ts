@@ -156,6 +156,51 @@ export const OFFICE_STAFF_CONTACTS: OfficeStaffContact[] = [
   }
 ];
 
+/** Contact Support Brighton (pusat), tampil di bawah Tim Inti. */
+export interface SupportContact {
+  id: string;
+  team: string;
+  scope: string;
+  phoneDisplay: string;
+  whatsappNumber: string;
+  defaultMessage: string;
+}
+
+export const SUPPORT_CONTACTS: SupportContact[] = [
+  {
+    id: 'support-hrd',
+    team: 'HRD',
+    scope: 'Kekaryawanan',
+    phoneDisplay: '+62 812-3051-3989',
+    whatsappNumber: '6281230513989',
+    defaultMessage: 'Halo HRD Brighton, saya dari Brighton HUB Cibubur ingin bertanya mengenai kekaryawanan.'
+  },
+  {
+    id: 'support-ops',
+    team: 'Tim Operasional',
+    scope: 'Keagenan, Banner, Listing & Merchandise',
+    phoneDisplay: '+62 811-3009-188',
+    whatsappNumber: '628113009188',
+    defaultMessage: 'Halo Tim Operasional Brighton, saya dari Brighton HUB Cibubur ingin bertanya.'
+  },
+  {
+    id: 'support-finance',
+    team: 'Tim Finance',
+    scope: 'UTJ, Komisi & MOU',
+    phoneDisplay: '+62 821-4348-6651',
+    whatsappNumber: '6282143486651',
+    defaultMessage: 'Halo Tim Finance Brighton, saya dari Brighton HUB Cibubur ingin bertanya.'
+  },
+  {
+    id: 'support-care',
+    team: 'Brighton Care',
+    scope: 'Pengaduan, Keluhan, Kritik dan Saran',
+    phoneDisplay: '+62 811-3009-817',
+    whatsappNumber: '628113009817',
+    defaultMessage: 'Halo Brighton Care, saya dari Brighton HUB Cibubur ingin menyampaikan masukan.'
+  }
+];
+
 export const INITIAL_DEALING_ROOMS: DealingRoom[] = [
   {
     id: 'dealing-room-1',
