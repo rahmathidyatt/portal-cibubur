@@ -35,7 +35,7 @@ export const TrainingRoster: React.FC = () => {
   return (
     <section id="training" className="scroll-mt-20 py-12 sm:py-16 border-b border-white/70">
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6">
-        <SectionHeading overline="Agen baru" title="Pendaftaran Training Brighton" />
+        <SectionHeading title="Pendaftaran Training Brighton" />
         <div className="mt-8 space-y-4">
           {groups.map((g) => (
             <article key={g.batchStart} className="glass-card rounded-2xl p-4 sm:p-5">

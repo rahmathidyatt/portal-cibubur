@@ -41,7 +41,7 @@ export const OfficeHoursLocation: React.FC<OfficeHoursLocationProps> = ({ weekly
   return (
     <section id="jam-operasional" className="scroll-mt-20 py-12 sm:py-16 border-b border-white/70">
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6">
-        <SectionHeading overline="Kunjungi kami" title="Jam operasional & lokasi" />
+        <SectionHeading title="Jam operasional & lokasi" />
 
         {/* Satu kartu: jam layanan di kiri, alamat di kanan. */}
         <div className="mx-auto mt-8 grid max-w-4xl grid-cols-1 overflow-hidden rounded-2xl glass-card md:grid-cols-2">

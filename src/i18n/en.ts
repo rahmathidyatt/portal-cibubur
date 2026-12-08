@@ -62,7 +62,6 @@ export const EN_DICTIONARY: Record<string, string> = {
 
   'Pimpinan unit': 'Unit leaders',
   'Hubungi kami': 'Contact us',
-  'Kunjungi kami': 'Visit us',
 
   // Business Manager
   'Business Manager': 'Business Manager',
@@ -70,10 +69,11 @@ export const EN_DICTIONARY: Record<string, string> = {
   'Tambah BM': 'Add BM',
 
   // Kontak staf
-  'Kontak staf kantor': 'Office staff contacts',
   'Tim Inti': 'Core Team',
   'Insight Properti': 'Property Insights',
-  'Agen baru': 'New agents',
+  Wawasan: 'Insight',
+  Pencapaian: 'Achievements',
+  Pemimpin: 'Leader',
   'Pendaftaran Training Brighton': 'Brighton Training Registration',
   Terdaftar: 'Registered',
   Lulus: 'Passed',
@@ -280,12 +280,11 @@ export const EN_DICTIONARY: Record<string, string> = {
   // Aksesibilitas
   Aksesibilitas: 'Accessibility',
   'Gangguan Motorik': 'Motor impairment',
-  Dysleksia: 'Dyslexia',
+  Disleksia: 'Dyslexia',
   'Teks Besar': 'Large text',
   'Kontras Tinggi': 'High contrast',
-  'Buta Warna': 'Color blind',
+  'Hitam-Putih': 'Grayscale',
   'Highlight Tautan': 'Highlight links',
   'Panduan Baca': 'Reading guide',
-  'Mode Suara': 'Voice mode',
   'Reset Semua': 'Reset all'
 };

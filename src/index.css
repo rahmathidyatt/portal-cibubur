@@ -201,7 +201,7 @@ html.a11y-motor :focus-visible {
   outline: 4px solid #f59e0b !important;
   outline-offset: 3px !important;
 }
-/* Dysleksia: huruf sederhana, jarak huruf, kata & baris lebih lebar. */
+/* Disleksia: huruf sederhana, jarak huruf, kata & baris lebih lebar. */
 html.a11y-dyslexia body,
 html.a11y-dyslexia body * {
   font-family: Verdana, Tahoma, 'Trebuchet MS', sans-serif !important;
@@ -216,7 +216,7 @@ html.a11y-dyslexia body li {
 html.a11y-bigtext {
   font-size: 118%;
 }
-/* Kontras Tinggi & Buta Warna (hitam-putih) bisa digabung. */
+/* Kontras Tinggi & Hitam-Putih bisa digabung. */
 html.a11y-contrast,
 html.a11y-mono {
   filter: var(--a11y-contrast, ) var(--a11y-mono, );
@@ -242,13 +242,6 @@ html.a11y-links a {
   border-top: 2px solid rgba(15, 23, 42, 0.75);
   border-bottom: 2px solid rgba(15, 23, 42, 0.75);
   box-shadow: 0 0 0 100vmax rgba(15, 23, 42, 0.18);
-}
-/* Mode Suara: tulisan yang sedang dibacakan. */
-.a11y-speaking {
-  outline: 3px solid #f59e0b !important;
-  outline-offset: 3px;
-  border-radius: 4px;
-  background-color: rgba(250, 204, 21, 0.25);
 }
 
 /* ===== Kantor (denah pixel art) ===== */
@@ -355,4 +348,21 @@ html.a11y-links a {
 @keyframes greet-in {
   from { opacity: 0; transform: translateY(8px) scale(0.96); }
   to { opacity: 1; transform: none; }
+}
+
+/* Header pengunjung: kotak di atas, kapsul (pil) di tengah saat di-scroll. */
+.site-header,
+.site-header-bar {
+  transition: max-width 0.35s ease, border-radius 0.35s ease, padding 0.35s ease, background-color 0.35s ease,
+    box-shadow 0.35s ease, border-color 0.35s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-header,
+  .site-header-bar {
+    transition: none;
+  }
+}
+html.a11y-motor .site-header,
+html.a11y-motor .site-header-bar {
+  transition: none;
 }

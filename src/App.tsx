@@ -79,8 +79,8 @@ const NAV_LINKS: { href: string; route: PortalRoute; label: string }[] = [
   { href: '#beranda', route: 'beranda', label: 'Beranda' },
   { href: '#epigram', route: 'epigram', label: 'Epigram' },
   { href: '#floortime', route: 'floortime', label: 'Floor Time' },
-  { href: '#insight-properti', route: 'insight-properti', label: 'Insight Properti' },
-  { href: '#business-manager', route: 'business-manager', label: 'Business Manager' },
+  { href: '#insight-properti', route: 'insight-properti', label: 'Wawasan' },
+  { href: '#business-manager', route: 'business-manager', label: 'Pemimpin' },
   ...(FEATURES.dealingRoom ? [{ href: '#dealing-room', route: 'dealing-room' as PortalRoute, label: 'Reservasi' }] : [])
 ];
 
@@ -131,6 +131,22 @@ function PortalApp() {
   // Tutup menu HP setiap kali berpindah halaman.
   useEffect(() => setMobileMenuOpen(false), [route]);
 
+  // Header pengunjung berubah menjadi kapsul (pil) di tengah saat halaman di-scroll ke bawah.
+  const visitorRoute = !onStaffRoute && !onNotes;
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    if (!visitorRoute) {
+      setScrolled(false);
+      return;
+    }
+    // Ambang ganda supaya tidak berkedip di sekitar batas.
+    const onScroll = () => setScrolled((prev) => (prev ? window.scrollY > 8 : window.scrollY > 40));
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [visitorRoute]);
+  const pill = visitorRoute && scrolled;
+
   // Statistik: catat halaman yang dibuka (sekali per halaman per sesi browser).
   useEffect(() => {
     void recordVisit(route);
@@ -165,11 +181,21 @@ function PortalApp() {
         </div>
       )}
       <header
-        className={`sticky top-0 z-40 border-b ${
-          onHome ? 'bg-white/60 backdrop-blur-xl backdrop-saturate-150 border-white/80' : 'bg-white/95 backdrop-blur border-slate-200'
+        className={`site-header sticky top-0 z-40 border-b ${
+          pill
+            ? 'is-pill border-transparent bg-transparent px-3 pt-2.5'
+            : onHome
+              ? 'bg-white/60 backdrop-blur-xl backdrop-saturate-150 border-white/80'
+              : 'bg-white/95 backdrop-blur border-slate-200'
         }`}
       >
-        <div className="max-w-[1140px] mx-auto flex items-center justify-between gap-4 px-4 sm:px-6 py-3">
+        <div
+          className={`site-header-bar mx-auto flex items-center justify-between gap-4 ${
+            pill
+              ? 'max-w-[1040px] rounded-[32px] bg-white/80 backdrop-blur-xl backdrop-saturate-150 ring-1 ring-white/90 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.35)] px-4 sm:px-5 py-2'
+              : 'max-w-[1140px] rounded-none px-4 sm:px-6 py-3'
+          }`}
+        >
           <a href="#beranda" aria-label="Brighton HUB Cibubur — beranda" className="shrink-0">
             <BrandMark />
           </a>
@@ -225,7 +251,7 @@ function PortalApp() {
                 className="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 ring-1 ring-emerald-200 rounded-lg transition-colors cursor-pointer"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
-                Admin · Keluar
+                Out
               </button>
             ) : null}
             <button
@@ -243,7 +269,9 @@ function PortalApp() {
         {mobileMenuOpen && (
           <nav
             aria-label="Navigasi seluler"
-            className="lg:hidden border-t border-slate-200 bg-white px-4 py-3 flex flex-col text-sm font-semibold text-slate-700"
+            className={`lg:hidden bg-white px-4 py-3 flex flex-col text-sm font-semibold text-slate-700 ${
+              pill ? 'mx-auto mt-2 max-w-[1040px] rounded-3xl shadow-lg ring-1 ring-slate-200' : 'border-t border-slate-200'
+            }`}
           >
             {NAV_LINKS.map((link) => (
               <a key={link.href} href={link.href} onClick={() => setMobileMenuOpen(false)} className="py-2 hover:text-slate-950">
@@ -443,7 +471,7 @@ function SiteFooter({ isAdmin, onLogin, glass, staff }: { isAdmin: boolean; onLo
   const anniv = officeAnniversary(OFFICE_IDENTITY.foundedDate, today);
   const copyright = (
     <span>
-      © {today.slice(0, 4)} {OFFICE_IDENTITY.name} · Centrum Cibubur
+      © {today.slice(0, 4)} Centrum Cibubur
     </span>
   );
   const login = !isAdmin && (

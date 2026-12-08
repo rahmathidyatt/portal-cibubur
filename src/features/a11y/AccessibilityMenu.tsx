@@ -9,11 +9,9 @@ import {
   Palette,
   PersonStanding,
   RotateCcw,
-  Volume2,
   X
 } from 'lucide-react';
-import { useLang } from '../../i18n/lang';
-import { A11Y_FEATURES, A11Y_STORAGE_KEY, applyA11yClasses, parseA11y, speakableText, type A11yFeature } from './a11y';
+import { A11Y_FEATURES, A11Y_STORAGE_KEY, applyA11yClasses, parseA11y, type A11yFeature } from './a11y';
 
 const ICONS: Record<A11yFeature, React.ComponentType<{ className?: string }>> = {
   motor: PersonStanding,
@@ -22,8 +20,7 @@ const ICONS: Record<A11yFeature, React.ComponentType<{ className?: string }>> = 
   contrast: Contrast,
   mono: Palette,
   links: Link,
-  guide: Eye,
-  voice: Volume2
+  guide: Eye
 };
 
 function load(): A11yFeature[] {
@@ -41,8 +38,6 @@ function save(list: A11yFeature[]): void {
     /* penyimpanan tidak tersedia: pilihan berlaku sampai halaman ditutup */
   }
 }
-
-const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
 
 /** Garis bantu baca: pita tipis yang mengikuti kursor/jari. */
 const ReadingGuide: React.FC = () => {
@@ -63,11 +58,10 @@ const ReadingGuide: React.FC = () => {
 };
 
 /**
- * Ikon Aksesibilitas di header + panel 8 fitur. Pilihan disimpan di perangkat.
+ * Ikon Aksesibilitas di header + panel 7 fitur. Pilihan disimpan di perangkat.
  * `enabled` = false di area admin: semua efek dilepas dan ikon tidak tampil.
  */
 export const AccessibilityMenu: React.FC<{ enabled: boolean }> = ({ enabled }) => {
-  const { lang } = useLang();
   const [active, setActive] = useState<A11yFeature[]>(load);
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -83,7 +77,6 @@ export const AccessibilityMenu: React.FC<{ enabled: boolean }> = ({ enabled }) =
     setActive((prev) => {
       const next = prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id];
       save(next);
-      if (id === 'voice' && prev.includes('voice') && canSpeak()) window.speechSynthesis.cancel();
       return next;
     });
   }, []);
@@ -91,7 +84,6 @@ export const AccessibilityMenu: React.FC<{ enabled: boolean }> = ({ enabled }) =
   const reset = () => {
     setActive([]);
     save([]);
-    if (canSpeak()) window.speechSynthesis.cancel();
   };
 
   // Tutup panel: klik di luar atau Escape.
@@ -108,40 +100,6 @@ export const AccessibilityMenu: React.FC<{ enabled: boolean }> = ({ enabled }) =
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
-
-  // Mode Suara: klik tulisan apa pun untuk dibacakan (tautan tetap berfungsi seperti biasa).
-  const voiceOn = on('voice');
-  useEffect(() => {
-    if (!voiceOn || !canSpeak()) return;
-    let marked: Element | null = null;
-    const clearMark = () => {
-      marked?.classList.remove('a11y-speaking');
-      marked = null;
-    };
-    const onClick = (e: MouseEvent) => {
-      const target = e.target as Element | null;
-      if (!target || wrapRef.current?.contains(target)) return;
-      const el = target.closest('p, h1, h2, h3, h4, h5, li, a, button, label, td, th, figcaption, span, div');
-      const text = speakableText((el as HTMLElement | null)?.innerText ?? '');
-      if (!el || !text) return;
-      window.speechSynthesis.cancel();
-      clearMark();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = lang === 'en' ? 'en-US' : 'id-ID';
-      u.rate = 0.95;
-      u.onend = clearMark;
-      u.onerror = clearMark;
-      el.classList.add('a11y-speaking');
-      marked = el;
-      window.speechSynthesis.speak(u);
-    };
-    document.addEventListener('click', onClick, true);
-    return () => {
-      document.removeEventListener('click', onClick, true);
-      window.speechSynthesis.cancel();
-      clearMark();
-    };
-  }, [voiceOn, lang]);
 
   if (!enabled) return null;
   const count = active.length;
@@ -189,15 +147,13 @@ export const AccessibilityMenu: React.FC<{ enabled: boolean }> = ({ enabled }) =
             {A11Y_FEATURES.map(({ id, label, hint }) => {
               const Icon = ICONS[id];
               const isOn = active.includes(id);
-              const unavailable = id === 'voice' && !canSpeak();
               return (
                 <button
                   key={id}
                   type="button"
                   onClick={() => toggle(id)}
-                  disabled={unavailable}
                   aria-pressed={isOn}
-                  title={unavailable ? 'Browser ini belum mendukung suara' : hint}
+                  title={hint}
                   className={`flex min-h-[78px] flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-3 text-center text-xs font-semibold ring-1 transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
                     isOn
                       ? 'bg-amber-400 text-slate-950 ring-amber-500 shadow-[0_6px_16px_-8px_rgba(245,158,11,0.9)]'

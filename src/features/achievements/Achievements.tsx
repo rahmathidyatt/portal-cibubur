@@ -53,7 +53,6 @@ export const Achievements: React.FC = () => {
     <section id="pencapaian" className="scroll-mt-20 py-12 sm:py-16 border-b border-white/70">
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6">
         <SectionHeading
-          overline="Prestasi kantor"
           title="Pencapaian"
           action={
             isAdmin && form === null ? (

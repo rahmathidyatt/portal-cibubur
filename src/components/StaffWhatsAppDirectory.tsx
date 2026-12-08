@@ -154,7 +154,7 @@ export const StaffWhatsAppDirectory: React.FC = () => {
   return (
     <section id="kontak-staf" className="scroll-mt-20 py-12 sm:py-16 border-b border-white/70">
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6">
-        <SectionHeading overline="Kontak staf kantor" title="Tim Inti" action={addButton('tim', 'Tambah staf')} />
+        <SectionHeading title="Tim Inti" action={addButton('tim', 'Tambah staf')} />
         {error && <p className="mt-4 text-center text-xs font-semibold text-red-700">{error}</p>}
         {formFor('tim')}
 
