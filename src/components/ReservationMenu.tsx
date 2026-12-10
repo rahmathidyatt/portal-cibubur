@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Calendar, Users, CalendarRange, Receipt, TrendingUp, Music, Cake, GraduationCap, Flag, MessageCircle, ClipboardCheck, Trophy, Gift, FileSearch, CalendarClock, ScanLine, Sparkles, ImagePlus, Tag, Building2, UserCog, Mail, LayoutTemplate, FileSpreadsheet } from 'lucide-react';
+import { ChevronDown, Calendar, Users, CalendarRange, Receipt, TrendingUp, Music, Cake, GraduationCap, Flag, MessageCircle, ClipboardCheck, Trophy, Gift, FileSearch, CalendarClock, ScanLine, Sparkles, ImagePlus, Tag, Building2, UserCog, Mail, LayoutTemplate, FileSpreadsheet, Calculator } from 'lucide-react';
 import type { PortalRoute } from '../hooks/useHashRoute';
 
 import { FEATURES } from '../data/features';
@@ -234,6 +234,14 @@ export const STAFF_LINKS = [
     label: 'Banner Unit',
     hint: 'Report banner per bisnis unit',
     Icon: Building2
+  },
+  {
+    group: 'Finance',
+    href: '#staf-finance-laporan',
+    route: 'staf-finance-laporan' as PortalRoute,
+    label: 'Laporan',
+    hint: '8 file ekspor → Laporan WS bulanan',
+    Icon: Calculator
   },
 
   {

@@ -56,6 +56,7 @@ const FotoPaPage = lazy(() => import('./features/fotopa/FotoPaPage').then((m) =>
 const KelolaStafPage = lazy(() => import('./features/kantor/KelolaStafPage').then((m) => ({ default: m.KelolaStafPage })));
 const KantorPage = lazy(() => import('./features/kantor/KantorPage').then((m) => ({ default: m.KantorPage })));
 const BannerUnitPage = lazy(() => import('./features/banner/BannerUnitPage').then((m) => ({ default: m.BannerUnitPage })));
+const FinanceReportPage = lazy(() => import('./features/finance/FinanceReportPage').then((m) => ({ default: m.FinanceReportPage })));
 const LaporanBannerPage = lazy(() => import('./features/banner/LaporanBannerPage').then((m) => ({ default: m.LaporanBannerPage })));
 const FlyerAgenPage = lazy(() => import('./features/flyer/FlyerAgenPage').then((m) => ({ default: m.FlyerAgenPage })));
 const SuratLayananPage = lazy(() => import('./features/surat/SuratLayananPage').then((m) => ({ default: m.SuratLayananPage })));
@@ -442,6 +443,8 @@ function StaffPage({ route }: { route: PortalRoute }) {
       return <LaporanBannerPage />;
     case 'staf-banner-unit':
       return <BannerUnitPage />;
+    case 'staf-finance-laporan':
+      return <FinanceReportPage />;
     case 'staf-kantor':
       return <KantorPage />;
     case 'staf-kelola-staf':
