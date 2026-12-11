@@ -952,7 +952,7 @@ create table if not exists public.bc_schedules (
   id uuid primary key default gen_random_uuid(),
   title text not null check (char_length(title) between 1 and 120),
   message text not null default '' check (char_length(message) <= 6000),
-  kind text not null default 'manual' check (kind in ('manual', 'training-reminder', 'training-group')),
+  kind text not null default 'manual' check (kind in ('manual', 'training-reminder', 'training-group', 'floortime-group')),
   target_id uuid references public.bc_targets(id) on delete set null,
   next_at timestamptz not null,
   repeat text not null default 'none' check (repeat in ('none', 'daily', 'weekly', 'monthly')),
@@ -1329,3 +1329,8 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.public_training_roster() from public;
 grant execute on function public.public_training_roster() to anon, authenticated;
+
+-- BC grup harian "Pengingat Floor Time" (jenis floortime-group) pada tabel yang sudah ada.
+alter table public.bc_schedules drop constraint if exists bc_schedules_kind_check;
+alter table public.bc_schedules add constraint bc_schedules_kind_check
+  check (kind in ('manual', 'training-reminder', 'training-group', 'floortime-group'));
