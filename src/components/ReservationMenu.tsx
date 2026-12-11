@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Calendar, Users, CalendarRange, Receipt, TrendingUp, Music, Cake, GraduationCap, Flag, MessageCircle, ClipboardCheck, Trophy, Gift, FileSearch, CalendarClock, ScanLine, Sparkles, ImagePlus, Tag, Building2, UserCog, Mail, LayoutTemplate, FileSpreadsheet, Calculator } from 'lucide-react';
+import { ChevronDown, Calendar, Users, CalendarRange, Receipt, TrendingUp, Music, Cake, GraduationCap, Flag, MessageCircle, ClipboardCheck, Trophy, Gift, FileSearch, CalendarClock, ScanLine, Sparkles, ImagePlus, Tag, Building2, UserCog, Mail, LayoutTemplate, FileSpreadsheet, Calculator, Inbox } from 'lucide-react';
 import type { PortalRoute } from '../hooks/useHashRoute';
 
 import { FEATURES } from '../data/features';
@@ -97,11 +97,19 @@ export const STAFF_LINKS = [
     Icon: CalendarRange
   },
   {
-    group: 'Messenger',
+    group: 'Smart Messenger',
+    href: '#staf-messenger-order',
+    route: 'staf-messenger-order' as PortalRoute,
+    label: 'Order masuk',
+    hint: 'Semua order dari Google Form',
+    Icon: Inbox
+  },
+  {
+    group: 'Smart Messenger',
     href: '#staf-nota',
     route: 'staf-nota' as PortalRoute,
-    label: 'Nota Smart Messenger',
-    hint: 'Hitung & unduh nota messenger',
+    label: 'Nota',
+    hint: 'Rute Google Maps, hitung & unduh nota',
     Icon: Receipt
   },
   {

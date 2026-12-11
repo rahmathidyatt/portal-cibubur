@@ -37,3 +37,27 @@ test('validasi & BC training otomatis', () => {
   assert.equal(t[1].nextAt, wibIso('2026-11-22', '17:00'));
   assert.equal(t[1].sourceKey, 'training:2026-11-23:group');
 });
+
+import { floortimeFirstAt, FLOORTIME_BC } from './bc';
+import { buildFloortimeBc } from '../floortime/floortimeBc';
+
+test('BC floor time harian: jadwal 07.30 WIB berikutnya & isi pesan', () => {
+  assert.equal(floortimeFirstAt(new Date('2026-12-10T23:00:00Z')), '2026-12-11T00:30:00.000Z');
+  assert.equal(floortimeFirstAt(new Date('2026-12-11T01:00:00Z')), '2026-12-12T00:30:00.000Z');
+  assert.equal(FLOORTIME_BC.kind, 'floortime-group');
+  const data = {
+    holidays: { '2026-12-25': 'Natal' },
+    slots: [
+      { key: 'a', date: '2026-12-11', shiftIndex: 1, shiftName: 'Siang', timeLabel: '12.30-17.00' },
+      { key: 'b', date: '2026-12-11', shiftIndex: 0, shiftName: 'Pagi', timeLabel: '08.00-12.30' }
+    ],
+    assignments: { a: [{ agentId: '2', displayName: 'BUDI (BBBB)' }], b: [{ agentId: '1', displayName: 'ANI (AAAA)' }] }
+  } as unknown as Parameters<typeof buildFloortimeBc>[0];
+  const text = buildFloortimeBc(data, '2026-12-11', 'Selamat pagi');
+  assert.match(text, /Jumat, 11 Desember 2026/);
+  assert.ok(text.indexOf('*Pagi (08.00–12.30)*') < text.indexOf('*Siang (12.30–17.00)*'));
+  assert.match(text, /1\. ANI \(AAAA\)/);
+  assert.equal(buildFloortimeBc(data, '2026-12-25', 'Selamat pagi'), '');
+  assert.equal(buildFloortimeBc(data, '2026-12-12', 'Selamat pagi'), '');
+  assert.equal(buildFloortimeBc(null, '2026-12-11', 'Selamat pagi'), '');
+});

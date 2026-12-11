@@ -54,8 +54,8 @@ export const ATTENDANCE_SHEETS: Record<AttendanceKind, AttendanceSheet> = {
     titleBottom: 90,
     headTop: 108,
     headBottom: 126,
-    rows: 15,
-    rowHeight: 36.3,
+    rows: 20,
+    rowHeight: 33,
     titleSize: 7.7,
     titleBaselines: [70.1, 79.1],
     textSize: 6.55

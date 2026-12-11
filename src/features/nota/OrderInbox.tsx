@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { BadgeCheck, CalendarDays, ClipboardList, Inbox, Loader2, MapPin } from 'lucide-react';
+import { BadgeCheck, CalendarDays, ClipboardList, Inbox, Loader2, MapPin, Receipt, Search } from 'lucide-react';
 import { useAdmin } from '../../hooks/useAdmin';
 import { todayInJakarta } from '../../utils/schedule';
 import { refreshOrders, setOrderStatus, useOrders } from './orderStore';
-import { dueLabel, sortOrders, STATUS_LABEL, STATUS_ORDER, taskText, type MessengerOrder, type OrderStatus } from './orders';
+import { dueLabel, matchesOrder, orderMonth, sortOrders, STATUS_LABEL, STATUS_ORDER, taskText, type MessengerOrder, type OrderStatus } from './orders';
 
 type Filter = OrderStatus | 'semua';
 
@@ -33,7 +33,13 @@ function ago(iso: string): string {
   return timeFmt.format(new Date(iso));
 }
 
-const OrderCard: React.FC<{ order: MessengerOrder; today: string; busy: boolean; onStatus: (s: OrderStatus) => void }> = ({ order, today, busy, onStatus }) => {
+const OrderCard: React.FC<{ order: MessengerOrder; today: string; busy: boolean; onStatus: (s: OrderStatus) => void; onNota?: () => void }> = ({
+  order,
+  today,
+  busy,
+  onStatus,
+  onNota
+}) => {
   const due = dueLabel(order.work_date, today);
   const fresh = order.status === 'belum' && Date.now() - Date.parse(order.submitted_at) < 24 * 3600_000;
   const style = STATUS_STYLE[order.status];
@@ -99,32 +105,48 @@ const OrderCard: React.FC<{ order: MessengerOrder; today: string; busy: boolean;
               </span>
             )
           )}
+          {onNota && (
+            <button
+              type="button"
+              onClick={onNota}
+              className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-slate-950 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
+            >
+              <Receipt className="h-3.5 w-3.5" aria-hidden="true" /> Buat nota
+            </button>
+          )}
         </div>
       </div>
     </li>
   );
 };
 
-/** Daftar order dari Google Form, tampil di atas Nota Smart Messenger. */
-export const OrderInbox: React.FC = () => {
+const monthFmt = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const PAGE = 12;
+
+/** Seluruh order dari Google Form (menu Smart Messenger → Order masuk). */
+export const OrderInbox: React.FC<{ onNota?: (o: MessengerOrder) => void }> = ({ onNota }) => {
   const { session, auth } = useAdmin();
   const orders = useOrders();
   const [filter, setFilter] = useState<Filter>('belum');
-  const [showAll, setShowAll] = useState(false);
+  const [limit, setLimit] = useState(PAGE);
+  const [month, setMonth] = useState('');
+  const [query, setQuery] = useState('');
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [optimistic, setOptimistic] = useState<Record<number, OrderStatus>>({});
   const today = todayInJakarta();
 
-  const list = useMemo(() => (orders ?? []).map((o) => (optimistic[o.id] ? { ...o, status: optimistic[o.id] } : o)), [orders, optimistic]);
+  const all = useMemo(() => (orders ?? []).map((o) => (optimistic[o.id] ? { ...o, status: optimistic[o.id] } : o)), [orders, optimistic]);
+  const months = useMemo(() => [...new Set(all.map(orderMonth))].sort().reverse(), [all]);
+  const list = useMemo(() => all.filter((o) => (!month || orderMonth(o) === month) && matchesOrder(o, query)), [all, month, query]);
   const counts = useMemo(() => {
     const c: Record<Filter, number> = { belum: 0, proses: 0, selesai: 0, semua: list.length };
     for (const o of list) c[o.status]++;
     return c;
   }, [list]);
   const shown = sortOrders(filter === 'semua' ? list : list.filter((o) => o.status === filter));
-  const visible = showAll ? shown : shown.slice(0, 6);
-  const todayCount = list.filter((o) => o.status !== 'selesai' && o.work_date === today).length;
+  const visible = shown.slice(0, limit);
+  const todayCount = all.filter((o) => o.status !== 'selesai' && o.work_date === today).length;
 
   const change = async (o: MessengerOrder, s: OrderStatus) => {
     setBusy(o.id);
@@ -165,11 +187,11 @@ export const OrderInbox: React.FC = () => {
         </div>
         <div className="grid w-full grid-cols-3 gap-2 text-center sm:flex sm:w-auto">
           <div className="rounded-2xl bg-white px-3 py-1.5 ring-1 ring-amber-200">
-            <p className="text-lg font-bold leading-tight text-red-600">{counts.belum}</p>
+            <p className="text-lg font-bold leading-tight text-red-600">{all.filter((o) => o.status === 'belum').length}</p>
             <p className="text-[10px] uppercase tracking-wide text-slate-500">Belum</p>
           </div>
           <div className="rounded-2xl bg-white px-3 py-1.5 ring-1 ring-amber-200">
-            <p className="text-lg font-bold leading-tight text-amber-600">{counts.proses}</p>
+            <p className="text-lg font-bold leading-tight text-amber-600">{all.filter((o) => o.status === 'proses').length}</p>
             <p className="text-[10px] uppercase tracking-wide text-slate-500">Proses</p>
           </div>
           <div className="rounded-2xl bg-white px-3 py-1.5 ring-1 ring-amber-200">
@@ -188,7 +210,7 @@ export const OrderInbox: React.FC = () => {
             aria-selected={filter === t}
             onClick={() => {
               setFilter(t);
-              setShowAll(false);
+              setLimit(PAGE);
             }}
             className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
               filter === t ? 'bg-slate-950 text-white' : 'bg-white text-slate-700 ring-1 ring-amber-200 hover:text-slate-950'
@@ -201,6 +223,41 @@ export const OrderInbox: React.FC = () => {
         ))}
       </div>
 
+      <div className="mt-3 flex flex-wrap gap-2">
+        <label className="relative min-w-[200px] flex-1">
+          <span className="sr-only">Cari order</span>
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setLimit(PAGE);
+            }}
+            placeholder="Cari nama agen, unit, alamat, tugas…"
+            className="w-full rounded-xl bg-white py-2 pl-9 pr-3 text-sm text-slate-900 ring-1 ring-amber-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
+          />
+        </label>
+        <label>
+          <span className="sr-only">Bulan</span>
+          <select
+            value={month}
+            onChange={(e) => {
+              setMonth(e.target.value);
+              setLimit(PAGE);
+            }}
+            className="rounded-xl bg-white px-3 py-2 text-sm font-semibold text-slate-800 ring-1 ring-amber-200 focus:outline-none focus:ring-2 focus:ring-amber-400"
+          >
+            <option value="">Semua bulan ({all.length})</option>
+            {months.map((m) => (
+              <option key={m} value={m}>
+                {monthFmt.format(new Date(`${m}-01T00:00:00Z`))} ({all.filter((o) => orderMonth(o) === m).length})
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
       {error && <p className="mt-3 rounded-lg bg-red-50 p-2.5 text-sm text-red-800 ring-1 ring-red-200">{error}</p>}
 
       {orders === null ? (
@@ -209,22 +266,29 @@ export const OrderInbox: React.FC = () => {
         </p>
       ) : shown.length === 0 ? (
         <p className="mt-4 rounded-2xl bg-white p-6 text-center text-sm text-slate-500 ring-1 ring-amber-200">
-          {filter === 'belum' ? 'Semua order sudah dikerjakan.' : 'Belum ada order di sini.'}
+          {query || month ? 'Tidak ada order yang cocok.' : filter === 'belum' ? 'Semua order sudah dikerjakan.' : 'Belum ada order di sini.'}
         </p>
       ) : (
         <>
           <ul className="mt-4 grid gap-3 text-slate-900 md:grid-cols-2">
             {visible.map((o) => (
-              <OrderCard key={o.id} order={o} today={today} busy={busy === o.id} onStatus={(s) => void change(o, s)} />
+              <OrderCard
+                key={o.id}
+                order={o}
+                today={today}
+                busy={busy === o.id}
+                onStatus={(s) => void change(o, s)}
+                onNota={onNota ? () => onNota(o) : undefined}
+              />
             ))}
           </ul>
           {shown.length > visible.length && (
             <button
               type="button"
-              onClick={() => setShowAll(true)}
+              onClick={() => setLimit((n) => n + PAGE * 2)}
               className="mt-3 w-full cursor-pointer rounded-xl bg-white py-2 text-sm font-semibold text-slate-800 ring-1 ring-amber-200 hover:bg-amber-100"
             >
-              Tampilkan semua ({shown.length})
+              Tampilkan lebih banyak ({visible.length} dari {shown.length})
             </button>
           )}
         </>

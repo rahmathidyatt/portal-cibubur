@@ -1,6 +1,6 @@
 import type { AdminAuth } from '../../services/bookingStore';
 import { getSupabaseConfig, randomId, readLocal, supabaseFetch, writeLocal, type SupabaseConfig } from '../../services/supabaseClient';
-import { nextOccurrence, trainingSchedules, type BcDraft, type BcSchedule, type BcStatus, type BcTarget } from './bc';
+import { FLOORTIME_BC, floortimeFirstAt, nextOccurrence, trainingSchedules, type BcDraft, type BcSchedule, type BcStatus, type BcTarget } from './bc';
 
 export interface BcStore {
   list(auth: AdminAuth): Promise<BcSchedule[]>;
@@ -10,6 +10,8 @@ export interface BcStore {
   markSent(s: BcSchedule, auth: AdminAuth): Promise<void>;
   /** Buat BC training otomatis untuk batch (yang sudah ada tidak diubah). */
   syncTraining(batchStart: string, auth: AdminAuth): Promise<void>;
+  /** Buat BC grup harian "Pengingat Floor Time" bila belum ada (yang sudah ada tidak diubah). */
+  syncFloortime(auth: AdminAuth): Promise<void>;
   listTargets(auth: AdminAuth): Promise<BcTarget[]>;
   addTarget(t: Omit<BcTarget, 'id'>, auth: AdminAuth): Promise<void>;
   removeTarget(id: string, auth: AdminAuth): Promise<void>;
@@ -76,6 +78,26 @@ function createLocalStore(): BcStore {
           })
         );
       if (add.length) save([...list, ...add]);
+    },
+    async syncFloortime(auth) {
+      requireAdmin(auth);
+      const list = all();
+      if (list.some((s) => s.sourceKey === FLOORTIME_BC.sourceKey)) return;
+      save([
+        ...list,
+        {
+          id: randomId(),
+          title: FLOORTIME_BC.title,
+          message: '',
+          kind: FLOORTIME_BC.kind,
+          targetId: null,
+          nextAt: floortimeFirstAt(new Date()),
+          repeat: 'daily',
+          status: 'active',
+          sourceKey: FLOORTIME_BC.sourceKey,
+          lastSentAt: null
+        }
+      ]);
     },
     async listTargets(auth) {
       requireAdmin(auth);
@@ -181,6 +203,22 @@ function createSupabaseStore(config: SupabaseConfig): BcStore {
         method: 'POST',
         headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
         body: JSON.stringify(rows)
+      });
+    },
+    async syncFloortime(auth) {
+      requireAdmin(auth);
+      await call('rest/v1/bc_schedules?on_conflict=source_key', auth, {
+        method: 'POST',
+        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+        body: JSON.stringify([
+          {
+            title: FLOORTIME_BC.title,
+            kind: FLOORTIME_BC.kind,
+            next_at: floortimeFirstAt(new Date()),
+            repeat: 'daily',
+            source_key: FLOORTIME_BC.sourceKey
+          }
+        ])
       });
     },
     async listTargets(auth) {

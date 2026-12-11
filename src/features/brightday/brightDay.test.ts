@@ -11,8 +11,7 @@ import {
   isExpired,
   missingFields,
   newReport,
-  pdfFileName
-} from './brightDay';
+  pdfFileName, addMonths } from './brightDay';
 
 test('format sesuai contoh laporan', () => {
   assert.equal(formatEventDate('2026-11-02'), '02 November 2026');
@@ -41,12 +40,13 @@ test('centang bawaan & pilihan finance/konsumsi', () => {
   assert.deepEqual([r.checks['konsumsi-a'], r.checks['konsumsi-c']], [false, true]);
 });
 
-test('wajib isi & masa simpan 7 hari', () => {
+test('wajib isi & masa simpan 2 bulan', () => {
   const r = newReport('x', '2026-11-12T05:00:00Z');
   assert.deepEqual(missingFields(r), ['Host', 'Narasumber', 'Tanggal acara', 'Waktu acara']);
-  assert.equal(isExpired(r.createdAt, new Date('2026-11-19T04:59:00Z')), false);
-  assert.equal(isExpired(r.createdAt, new Date('2026-11-19T05:00:00Z')), true);
-  assert.equal(daysLeft('2026-11-18T05:00:00Z', new Date('2026-11-19T05:00:00Z')), 6);
+  assert.equal(isExpired(r.createdAt, new Date('2027-01-12T04:59:00Z')), false);
+  assert.equal(isExpired(r.createdAt, new Date('2027-01-12T05:00:00Z')), true);
+  assert.equal(daysLeft('2026-12-11T05:00:00Z', new Date('2026-12-11T05:00:00Z')), 62);
+  assert.equal(addMonths(new Date('2026-12-31T00:00:00Z'), 2).toISOString().slice(0, 10), '2027-02-28');
 });
 
 import { attendanceDateLine, attendanceFileName } from './attendance';

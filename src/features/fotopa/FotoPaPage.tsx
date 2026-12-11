@@ -113,12 +113,22 @@ function download(blob: Blob, name: string) {
 
 const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
 
-/** Editor satu foto: pratinjau dengan garis bantu, geser & zoom. */
+/** Editor satu foto: pratinjau dengan garis bantu, geser & zoom (mouse, touchpad, layar sentuh). */
 const Editor: React.FC<{ job: Job; onChange: (p: Placement) => void }> = ({ job, onChange }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const drag = useRef<{ x: number; y: number; p: Placement } | null>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<{ p: Placement; a: { x: number; y: number }; b?: { x: number; y: number } } | null>(null);
   const p = job.placement!;
   const k = PREVIEW / TEMPLATE_SIZE;
+  const pRef = useRef(p);
+  pRef.current = p;
+  const changeRef = useRef(onChange);
+  changeRef.current = onChange;
+
+  // Titik tengah subjek (piksel foto): dari penempatan otomatis, atau tengah foto bila tidak ada.
+  const subjectX = job.auto ? (TEMPLATE_SIZE / 2 - job.auto.x) / job.auto.scale : (job.cutout?.width ?? 0) / 2;
+  const offCenter = (q: Placement) => q.x + subjectX * q.scale - TEMPLATE_SIZE / 2;
+  const centered = Math.abs(offCenter(p)) <= TEMPLATE_SIZE * 0.002;
 
   useEffect(() => {
     const c = canvasRef.current;
@@ -138,32 +148,90 @@ const Editor: React.FC<{ job: Job; onChange: (p: Placement) => void }> = ({ job,
       ctx.lineTo(PREVIEW, y);
       ctx.stroke();
     }
-  }, [job.cutout, p]);
+    // Garis tengah tegak: putus-putus abu-abu, hijau tebal saat foto tepat di tengah.
+    const x = Math.round(PREVIEW / 2) + 0.5;
+    ctx.save();
+    ctx.strokeStyle = centered ? 'rgba(22, 163, 74, 0.95)' : 'rgba(15, 23, 42, 0.35)';
+    ctx.lineWidth = centered ? 2 : 1;
+    ctx.setLineDash(centered ? [] : [6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, PREVIEW);
+    ctx.stroke();
+    ctx.restore();
+  }, [job.cutout, p, centered]);
 
   const toTemplate = (e: { clientX: number; clientY: number }) => {
     const r = canvasRef.current!.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * TEMPLATE_SIZE, y: ((e.clientY - r.top) / r.height) * TEMPLATE_SIZE };
   };
 
+  /** Tempelkan ke tengah bila sudah sangat dekat (±1,5% lebar). */
+  const snap = (q: Placement): Placement => {
+    const off = offCenter(q);
+    return Math.abs(off) <= TEMPLATE_SIZE * 0.015 ? { ...q, x: q.x - off } : q;
+  };
+
+  // Mulai ulang gerakan setiap kali jumlah jari berubah, supaya tidak meloncat.
+  const restart = () => {
+    const pts = [...pointers.current.values()];
+    gesture.current = pts.length ? { p: pRef.current, a: pts[0], b: pts[1] } : null;
+  };
+
   const onDown = (e: React.PointerEvent) => {
     (e.target as Element).setPointerCapture(e.pointerId);
-    drag.current = { ...toTemplate(e), p };
+    pointers.current.set(e.pointerId, toTemplate(e));
+    restart();
   };
   const onMove = (e: React.PointerEvent) => {
-    if (!drag.current) return;
-    const now = toTemplate(e);
-    const d = drag.current;
-    onChange({ ...d.p, x: d.p.x + (now.x - d.x), y: d.p.y + (now.y - d.y) });
+    if (!pointers.current.has(e.pointerId) || !gesture.current) return;
+    pointers.current.set(e.pointerId, toTemplate(e));
+    const g = gesture.current;
+    const pts = [...pointers.current.values()];
+    if (pts.length >= 2 && g.b) {
+      // Cubit dua jari: zoom di titik tengah kedua jari + geser.
+      const d0 = Math.hypot(g.b.x - g.a.x, g.b.y - g.a.y) || 1;
+      const d1 = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+      const m0 = { x: (g.a.x + g.b.x) / 2, y: (g.a.y + g.b.y) / 2 };
+      const m1 = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      const z = zoomAround(g.p, d1 / d0, m0.x, m0.y);
+      onChange(snap({ ...z, x: z.x + (m1.x - m0.x), y: z.y + (m1.y - m0.y) }));
+    } else {
+      onChange(snap({ ...g.p, x: g.p.x + (pts[0].x - g.a.x), y: g.p.y + (pts[0].y - g.a.y) }));
+    }
   };
-  const onUp = () => {
-    drag.current = null;
+  const onUp = (e: React.PointerEvent) => {
+    pointers.current.delete(e.pointerId);
+    restart();
   };
-  const onWheel = (e: React.WheelEvent) => {
-    const at = toTemplate(e);
-    onChange(zoomAround(p, e.deltaY < 0 ? 1.04 : 1 / 1.04, at.x, at.y));
-  };
+
+  // Scroll / cubit touchpad (Ctrl+scroll) diambil alih kanvas supaya halaman tidak ikut ter-zoom.
+  useEffect(() => {
+    const c = canvasRef.current;
+    if (!c) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = c.getBoundingClientRect();
+      const at = { x: ((e.clientX - r.left) / r.width) * TEMPLATE_SIZE, y: ((e.clientY - r.top) / r.height) * TEMPLATE_SIZE };
+      const unit = e.deltaMode === 1 ? 16 : 1;
+      const factor = Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0015));
+      changeRef.current(zoomAround(pRef.current, Math.min(1.25, Math.max(0.8, factor)), at.x, at.y));
+    };
+    // Safari (Mac): gerakan cubit dikirim sebagai gesture*, bukan wheel.
+    const stop = (e: Event) => e.preventDefault();
+    c.addEventListener('wheel', onWheel, { passive: false });
+    c.addEventListener('gesturestart', stop);
+    c.addEventListener('gesturechange', stop);
+    return () => {
+      c.removeEventListener('wheel', onWheel);
+      c.removeEventListener('gesturestart', stop);
+      c.removeEventListener('gesturechange', stop);
+    };
+  }, [job.cutout]);
+
   const zoom = (f: number) => onChange(zoomAround(p, f, TEMPLATE_SIZE / 2, TEMPLATE_SIZE / 2));
-  const nudge = (dx: number, dy: number) => onChange({ ...p, x: p.x + dx / k, y: p.y + dy / k });
+  const nudge = (dx: number, dy: number) => onChange(snap({ ...p, x: p.x + dx / k, y: p.y + dy / k }));
+  const toCenter = () => onChange({ ...p, x: p.x - offCenter(p) });
 
   return (
     <div>
@@ -176,7 +244,6 @@ const Editor: React.FC<{ job: Job; onChange: (p: Placement) => void }> = ({ job,
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
-        onWheel={onWheel}
         onKeyDown={(e) => {
           const step = e.shiftKey ? 10 : 2;
           if (e.key === 'ArrowLeft') nudge(-step, 0);
@@ -210,9 +277,21 @@ const Editor: React.FC<{ job: Job; onChange: (p: Placement) => void }> = ({ job,
         <button type="button" className={ghostBtn} onClick={() => job.auto && onChange(job.auto)}>
           <RotateCcw className="h-4 w-4" /> Atur otomatis
         </button>
+        <button type="button" className={ghostBtn} onClick={toCenter} disabled={centered}>
+          Ke tengah
+        </button>
+        <span
+          role="status"
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${
+            centered ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-100 text-slate-500'
+          }`}
+        >
+          {centered ? '✓ Sudah di tengah' : 'Belum di tengah'}
+        </span>
       </div>
       <p className="mt-2 text-xs text-slate-500">
-        Geser foto dengan mouse/jari, zoom dengan scroll atau tombol. Puncak kepala di garis atas, dagu di garis bawah.
+        Geser foto dengan mouse/jari. Zoom dengan scroll, cubit dua jari (touchpad/layar sentuh), atau tombol. Puncak kepala di garis
+        atas, dagu di garis bawah; garis tegak berubah hijau saat foto tepat di tengah.
       </p>
     </div>
   );

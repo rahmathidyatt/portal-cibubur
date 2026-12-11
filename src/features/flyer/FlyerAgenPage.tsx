@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ClipboardPaste, Download, ImagePlus, Loader2, QrCode } from 'lucide-react';
 import { PhoneField } from '../surat/PhoneField';
+import { AgentLinkFill } from './AgentLinkFill';
+import { areaOf, dataUrlToImage, unitOf, type AgentProfile } from './agentProfile';
 import { FLYERS, flyerFileName, type FlyerData } from './flyerLayouts';
 import { canvasToPng, flyerPdf, prepareFlyers, renderFlyer } from './flyerRender';
 
@@ -61,6 +63,21 @@ export const FlyerAgenPage: React.FC = () => {
 
   const set = (k: keyof FlyerData) => (e: React.ChangeEvent<HTMLInputElement>) => setData((d) => ({ ...d, [k]: e.target.value }));
   const ready = !!(photo && qr && data.nama.trim() && data.unit.trim() && data.telepon.replace(/\D/g, '').length >= 9);
+
+  /** Isi otomatis dari profil brighton.co.id (alamat & telepon kantor tidak diubah). */
+  const fillFromProfile = async (p: AgentProfile) => {
+    setData((d) => ({
+      ...d,
+      nama: p.name || d.nama,
+      kode: p.code || d.kode,
+      telepon: p.phone || d.telepon,
+      teleponTampil: p.phone ? '' : d.teleponTampil,
+      unit: unitOf(p.officeAlias) || d.unit,
+      area: areaOf(p.area) || d.area
+    }));
+    if (p.photo) setPhoto(await dataUrlToImage(p.photo));
+    if (p.qr) setQr(await dataUrlToImage(p.qr));
+  };
 
   const take = async (slot: Slot, blob: Blob) => {
     setError(null);
@@ -220,6 +237,7 @@ export const FlyerAgenPage: React.FC = () => {
         <div className="mt-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <div className={card}>
+              <AgentLinkFill onFill={fillFromProfile} />
               <div className="grid grid-cols-2 gap-3">
                 <ImageBox slot="photo" img={photo} text="Foto agen" round />
                 <ImageBox slot="qr" img={qr} text="Barcode agen" />

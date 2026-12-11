@@ -52,15 +52,15 @@ export const TrainingRoster: React.FC = () => {
                   {g.people.length} {lang === 'en' ? (g.people.length === 1 ? 'agent' : 'agents') : 'agen'}
                 </span>
               </header>
-              <ul className="mt-4 flex flex-wrap gap-2">
+              <ul className="mt-4 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
                 {g.people.map((p) => (
                   <li
                     key={p.name}
                     title={LABEL[p.status]}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-bold ring-1 ${STYLE[p.status]}`}
+                    className={`flex min-w-0 items-center gap-2 rounded-xl px-3 py-2 text-[13px] font-bold ring-1 ${STYLE[p.status]}`}
                   >
-                    <span aria-hidden="true" className={`h-2 w-2 rounded-full ${DOT[p.status]}`} />
-                    <span translate="no" className="notranslate">{p.name}</span>
+                    <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${DOT[p.status]}`} />
+                    <span translate="no" className="notranslate truncate" title={p.name}>{p.name}</span>
                     <span className="sr-only">· {LABEL[p.status]}</span>
                   </li>
                 ))}

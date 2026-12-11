@@ -4,6 +4,9 @@ import { useAdmin } from '../../hooks/useAdmin';
 import { useToast } from '../../hooks/useToast';
 import { ConfirmCancelButton } from '../../components/ConfirmCancelButton';
 import { todayInJakarta } from '../../utils/schedule';
+import { getScheduleStore } from '../floortime/scheduleStore';
+import type { ScheduleData } from '../floortime/engine';
+import { buildFloortimeBc } from '../floortime/floortimeBc';
 import { getTrainingStore } from '../training/trainingStore';
 import { buildReminderBc, buildTrainingBc, defaultDeadline, greetingForHour, type TrainingAgent, type TrainingBatch } from '../training/training';
 import { getBcStore } from './bcStore';
@@ -35,14 +38,16 @@ const ghostBtn =
 const KIND_LABEL: Record<BcSchedule['kind'], string> = {
   manual: '',
   'training-reminder': 'Otomatis · Training',
-  'training-group': 'Otomatis · Training'
+  'training-group': 'Otomatis · Training',
+  'floortime-group': 'Otomatis · Floor Time'
 };
 
 const jakartaHour = () => Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', hour12: false }));
 
 /** Isi pesan: BC training dibuat dari data training terbaru, BC biasa dari isian admin. */
-function messageOf(s: BcSchedule, agents: TrainingAgent[] | null, batch: TrainingBatch | null): string {
+function messageOf(s: BcSchedule, agents: TrainingAgent[] | null, batch: TrainingBatch | null, floor: ScheduleData | null): string {
   if (s.kind === 'manual') return s.message;
+  if (s.kind === 'floortime-group') return buildFloortimeBc(floor, todayInJakarta(), greetingForHour(jakartaHour()));
   if (!agents) return '';
   const greeting = greetingForHour(jakartaHour());
   const start = s.sourceKey?.split(':')[1] ?? batch?.start ?? '';
@@ -75,6 +80,7 @@ export const BcSchedulePage: React.FC = () => {
   const [targets, setTargets] = useState<BcTarget[]>([]);
   const [agents, setAgents] = useState<TrainingAgent[] | null>(null);
   const [batch, setBatch] = useState<TrainingBatch | null>(null);
+  const [floor, setFloor] = useState<ScheduleData | null>(null);
   const [now, setNow] = useState<Date>(() => new Date());
   const [form, setForm] = useState(EMPTY);
   const [editing, setEditing] = useState<BcSchedule | null>(null);
@@ -90,6 +96,9 @@ export const BcSchedulePage: React.FC = () => {
       setBatch(b);
       setAgents(a);
       if (b?.start) await store.syncTraining(b.start, auth).catch(() => undefined);
+      await store.syncFloortime(auth).catch(() => undefined);
+      const [y, m] = todayInJakarta().split('-').map(Number);
+      setFloor((await getScheduleStore().getSchedule(y, m).catch(() => null))?.data ?? null);
       const [l, t] = await Promise.all([store.list(auth), store.listTargets(auth)]);
       setList(l);
       setTargets(t);
@@ -162,8 +171,14 @@ export const BcSchedulePage: React.FC = () => {
   };
 
   const send = async (s: BcSchedule) => {
-    const text = messageOf(s, agents, batch);
-    if (!text.trim()) return toast('Isi BC kosong (tidak ada data training yang perlu diingatkan).', 'error');
+    const text = messageOf(s, agents, batch, floor);
+    if (!text.trim()) {
+      if (s.kind === 'floortime-group') {
+        await markSent(s);
+        return toast('Hari ini tidak ada floor time; pengingat dijadwalkan ke hari berikutnya.');
+      }
+      return toast('Isi BC kosong (tidak ada data training yang perlu diingatkan).', 'error');
+    }
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -186,7 +201,7 @@ export const BcSchedulePage: React.FC = () => {
 
   const copy = async (s: BcSchedule) => {
     try {
-      await navigator.clipboard.writeText(messageOf(s, agents, batch));
+      await navigator.clipboard.writeText(messageOf(s, agents, batch, floor));
       toast('Isi BC disalin.');
     } catch {
       toast('Tidak bisa menyalin di browser ini.', 'error');
@@ -205,7 +220,7 @@ export const BcSchedulePage: React.FC = () => {
 
   const scheduleCard = (s: BcSchedule, isDueNow: boolean) => {
     const target = targetOf(s);
-    const text = messageOf(s, agents, batch);
+    const text = messageOf(s, agents, batch, floor);
     return (
       <li key={s.id} className={`rounded-2xl p-4 ring-1 ${isDueNow ? 'bg-amber-50 ring-amber-300' : 'bg-white ring-slate-200'}`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -260,7 +275,12 @@ export const BcSchedulePage: React.FC = () => {
         <details className="mt-2 group">
           <summary className="cursor-pointer text-xs font-semibold text-slate-500 hover:text-slate-800">Lihat isi BC</summary>
           <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-stone-50 p-3 font-sans text-sm text-slate-800 ring-1 ring-slate-200">
-            {text || (s.kind === 'manual' ? '' : 'Belum ada data training yang perlu diingatkan.')}
+            {text ||
+              (s.kind === 'manual'
+                ? ''
+                : s.kind === 'floortime-group'
+                  ? 'Hari ini tidak ada floor time (libur atau jadwal belum terbit).'
+                  : 'Belum ada data training yang perlu diingatkan.')}
           </pre>
         </details>
       </li>
@@ -378,7 +398,9 @@ export const BcSchedulePage: React.FC = () => {
               </label>
               {editing && editing.kind !== 'manual' ? (
                 <p className="rounded-lg bg-stone-50 px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200">
-                  Isi BC ini dibuat otomatis dari data training terbaru saat dikirim.
+                  {editing.kind === 'floortime-group'
+                    ? 'Isi BC ini dibuat otomatis dari jadwal Floor Time hari itu saat dikirim. Pilih tujuan grup & jamnya.'
+                    : 'Isi BC ini dibuat otomatis dari data training terbaru saat dikirim.'}
                 </p>
               ) : (
                 <label className="block text-sm">

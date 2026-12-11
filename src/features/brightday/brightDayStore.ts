@@ -1,11 +1,11 @@
 import type { AdminAuth } from '../../services/bookingStore';
 import { getSupabaseConfig, readLocal, supabaseFetch, writeLocal, type SupabaseConfig } from '../../services/supabaseClient';
-import { RETENTION_DAYS, isExpired, type BrightDayPhoto, type BrightDayReport } from './brightDay';
+import { RETENTION_MONTHS, addMonths, isExpired, type BrightDayPhoto, type BrightDayReport } from './brightDay';
 import { dataUrlBytes } from '../../utils/image';
 
 /**
  * Penyimpanan Report Bright Day (khusus admin). Laporan & fotonya hanya disimpan
- * selama 7 hari; yang lebih lama dibersihkan otomatis setiap halaman dibuka.
+ * selama 2 bulan; yang lebih lama dibersihkan otomatis setiap halaman dibuka.
  */
 export interface BrightDayStore {
   /** Laporan yang masih berlaku (terbaru dulu). Laporan kedaluwarsa ikut dibersihkan. */
@@ -97,8 +97,8 @@ function createSupabaseStore(config: SupabaseConfig): BrightDayStore {
   return {
     async list(auth) {
       requireAdmin(auth);
-      const cutoff = new Date(Date.now() - RETENTION_DAYS * 86_400_000).toISOString();
-      // Bersihkan laporan yang sudah lewat 7 hari (beserta fotonya).
+      const cutoff = addMonths(new Date(), -RETENTION_MONTHS).toISOString();
+      // Bersihkan laporan yang sudah lewat 2 bulan (beserta fotonya).
       try {
         const expired = await fetchRows(`created_at=lt.${encodeURIComponent(cutoff)}`, auth);
         for (const row of expired) {

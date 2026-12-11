@@ -204,8 +204,8 @@ export function buildOffice(): OfficeMap {
   put(m, 'cabinet', 35, 3);
   put(m, 'plant', 36, 2);
   // Messenger
-  zone(m, 'Messenger', 38, 2, 11, 10);
-  desk(m, 'messenger', 39, 6);
+  zone(m, 'Smart Messenger', 38, 2, 11, 10);
+  desk(m, 'messenger-order', 39, 6);
   desk(m, 'messenger', 44, 6);
   put(m, 'boxes', 48, 8);
   put(m, 'locker', 38, 10, 2, 1);

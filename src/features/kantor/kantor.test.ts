@@ -72,11 +72,12 @@ test('kursi: utama dulu, kursi tambahan baru dipakai bila utama penuh, lalu naik
   occ.set(seatKey(medpro.idx, 2), 'c');
   occ.delete(seatKey(medpro.idx, 0));
   assert.equal(promotionFor(occ, seatKey(medpro.idx, 0)), 'c');
-  // Messenger punya 2 meja: kursi utama meja kedua dipakai sebelum kursi tambahan.
-  const msg = m.desks.filter((d) => d.menu === 'messenger');
-  occ.set(seatKey(msg[0].idx, 0), 'x');
-  occ.set(seatKey(msg[0].idx, 1), 'y');
-  assert.deepEqual(freeSeats(m, occ, 'messenger').map(([d, si]) => [d.idx, si]), [[msg[1].idx, 0], [msg[1].idx, 1]]);
+  // Smart Messenger: Order masuk & Nota masing-masing punya satu meja sendiri.
+  const order = m.desks.filter((d) => d.menu === 'messenger-order');
+  const nota = m.desks.filter((d) => d.menu === 'messenger');
+  assert.equal(order.length, 1);
+  assert.equal(nota.length, 1);
+  assert.deepEqual(freeSeats(m, occ, 'messenger-order').map(([d, si]) => [d.idx, si]), [[order[0].idx, 0], [order[0].idx, 1]]);
 });
 
 test('heartbeat & kehadiran: aktif, idle pendek/panjang, offline', () => {

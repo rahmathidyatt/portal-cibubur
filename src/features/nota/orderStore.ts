@@ -6,8 +6,6 @@ import type { MessengerOrder, OrderStatus } from './orders';
 
 const LOCAL_KEY = 'portal-cibubur:demo-orders';
 const COLUMNS = 'id,submitted_at,email,agent,unit,work_date,address,task,task_other,owner_confirmed,status,status_by,status_at';
-/** Order lama yang ditampilkan (hari). Yang belum/proses selalu tampil. */
-export const DONE_DAYS = 60;
 
 /** Contoh order untuk mode demo (data rekaan). */
 function demoOrders(): MessengerOrder[] {
@@ -35,9 +33,8 @@ function localOrders(): MessengerOrder[] {
 export async function listOrders(auth: AdminAuth): Promise<MessengerOrder[]> {
   const config = getSupabaseConfig();
   if (!config) return localOrders();
-  const since = new Date(Date.now() - DONE_DAYS * 86_400_000).toISOString();
-  const filter = `or=(status.neq.selesai,submitted_at.gte.${encodeURIComponent(since)})`;
-  const res = await supabaseFetch(config, `rest/v1/messenger_orders?select=${COLUMNS}&${filter}&order=submitted_at.desc&limit=500`, {
+  // Seluruh order sejak awal tercatat (disaring per bulan & dicari di halaman Order masuk).
+  const res = await supabaseFetch(config, `rest/v1/messenger_orders?select=${COLUMNS}&order=submitted_at.desc&limit=10000`, {
     accessToken: auth.accessToken
   });
   return (await res.json()) as MessengerOrder[];

@@ -764,7 +764,7 @@ revoke all on function public.record_minbur_question(text) from public;
 grant execute on function public.record_minbur_question(text) to anon, authenticated;
 
 -- ------------------------------------------------------------------
--- Report Bright Day (khusus admin). Laporan & foto disimpan 7 hari,
+-- Report Bright Day (khusus admin). Laporan & foto disimpan 2 bulan,
 -- yang lebih lama dibersihkan otomatis saat admin membuka menu.
 -- ------------------------------------------------------------------
 create table if not exists public.bright_day_reports (

@@ -9,8 +9,8 @@ import { localRole, type StaffRole } from './staffStore';
 const cache = new Map<string, Promise<StaffRole>>();
 
 /** Menu yang boleh dibuka peran Messenger: semua sub menu di grup Messenger. */
-export const MESSENGER_ROUTES: ReadonlySet<PortalRoute> = new Set(STAFF_LINKS.filter((l) => l.group === 'Messenger').map((l) => l.route));
-export const MESSENGER_HOME: PortalRoute = 'staf-nota';
+export const MESSENGER_ROUTES: ReadonlySet<PortalRoute> = new Set(STAFF_LINKS.filter((l) => l.group === 'Smart Messenger').map((l) => l.route));
+export const MESSENGER_HOME: PortalRoute = 'staf-messenger-order';
 
 /**
  * Peran akun yang sedang masuk (kolom role di portal_admins, dibaca lewat fungsi my_portal_role()).

@@ -1,7 +1,7 @@
 /** BC terjadwal: logika murni (jadwal berulang, tautan WhatsApp, BC training otomatis). */
 
 export type BcRepeat = 'none' | 'daily' | 'weekly' | 'monthly';
-export type BcKind = 'manual' | 'training-reminder' | 'training-group';
+export type BcKind = 'manual' | 'training-reminder' | 'training-group' | 'floortime-group';
 export type BcStatus = 'active' | 'done' | 'cancelled';
 
 export interface BcTarget {
@@ -131,4 +131,17 @@ export function trainingSchedules(batchStart: string): { sourceKey: string; kind
 /** Urutan tampilan: yang paling dekat waktunya dulu. */
 export function sortSchedules(list: BcSchedule[]): BcSchedule[] {
   return [...list].sort((a, b) => a.nextAt.localeCompare(b.nextAt));
+}
+
+/** BC grup harian "Pengingat Floor Time hari ini" (dibuat sekali, berulang setiap hari). */
+export const FLOORTIME_BC = { sourceKey: 'floortime:daily', kind: 'floortime-group' as BcKind, title: 'Pengingat Floor Time hari ini' };
+
+/** Jadwal pertama: jam 07.30 WIB berikutnya. */
+export function floortimeFirstAt(now: Date): string {
+  const { date } = wibParts(now.toISOString());
+  const today = wibIso(date, '07:30');
+  if (new Date(today) > now) return today;
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return wibIso(d.toISOString().slice(0, 10), '07:30');
 }

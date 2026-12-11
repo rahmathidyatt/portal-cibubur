@@ -5,8 +5,19 @@
 
 export const BRIGHT_DAY_LOCATION = 'Brighton HUB Cibubur';
 export const DEFAULT_ADMIN_IN_CHARGE = 'Rahmat Hidayat';
-/** Laporan tersimpan hanya untuk dilihat selama 7 hari, lalu terhapus otomatis. */
-export const RETENTION_DAYS = 7;
+/** Laporan disimpan 2 bulan sebagai cadangan (mis. dibuat 11 Des → terhapus 11 Feb), lalu terhapus otomatis. */
+export const RETENTION_MONTHS = 2;
+
+/** Tanggal yang sama `months` bulan kemudian (akhir bulan disesuaikan, mis. 31 Des + 2 → 28/29 Feb). */
+export function addMonths(d: Date, months: number): Date {
+  const x = new Date(d.getTime());
+  const day = x.getUTCDate();
+  x.setUTCDate(1);
+  x.setUTCMonth(x.getUTCMonth() + months);
+  const last = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate();
+  x.setUTCDate(Math.min(day, last));
+  return x;
+}
 
 /** Potongan teks dalam satu baris (tebal / merah). */
 export interface Run {
@@ -228,7 +239,7 @@ export function missingFields(report: BrightDayReport): string[] {
 }
 
 export function expiresAt(createdAt: string): Date {
-  return new Date(new Date(createdAt).getTime() + RETENTION_DAYS * 86_400_000);
+  return addMonths(new Date(createdAt), RETENTION_MONTHS);
 }
 
 export function isExpired(createdAt: string, now: Date): boolean {

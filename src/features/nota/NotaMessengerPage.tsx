@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, Loader2, Plus, Send, Trash2 } from 'lucide-react';
+import { Download, Loader2, MapPinned, Plus, Send, Trash2 } from 'lucide-react';
 import { minutesNowInJakarta, todayInJakarta } from '../../utils/schedule';
 import { CopyTextBlock } from '../../components/CopyTextBlock';
-import { OrderInbox } from './OrderInbox';
+import { NOTA_FROM_ORDER_KEY } from './OrderMasukPage';
+import { mapsRouteUrl, routeDistance } from './notaRoute';
+import { OFFICE_COORDS } from '../weather/weather';
 import { buildNotaMessage, buildPhotoMessage } from './notaMessages';
 import { canvasToPng, downloadBytes } from '../floortime/posterRenderer';
 import {
@@ -37,8 +39,32 @@ export const NotaMessengerPage: React.FC = () => {
   const [pembayaran, setPembayaran] = useState<string>('Cash/Transfer');
   const [rekening, setRekening] = useState<string>(DEFAULT_REKENING);
   const [estimasi, setEstimasi] = useState<string>(today);
-  const [distanceKm, setDistanceKm] = useState<number>(0);
+  /** KM rute yang dipilih messenger di Google Maps. */
+  const [routeKm, setRouteKm] = useState<number>(0);
   const [jobs, setJobs] = useState<NotaJob[]>([emptyJob()]);
+  const stops = jobs.filter((j) => j.alamat.trim()).length;
+  const { distanceKm, multiplier } = routeDistance(routeKm, stops);
+  const routeUrl = mapsRouteUrl(
+    jobs.map((j) => j.alamat),
+    OFFICE_COORDS
+  );
+
+  // Dari Order masuk → "Buat nota": isi otomatis nama agen, alamat, tugas & tanggal.
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(NOTA_FROM_ORDER_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(NOTA_FROM_ORDER_KEY);
+      const o = JSON.parse(raw) as { namaAgent: string; alamat: string; tugas: string; tglRequest: string; estimasi: string | null };
+      setNamaAgent(o.namaAgent);
+      setJobs([{ alamat: o.alamat, tugas: o.tugas, keterangan: '' }]);
+      setTglRequest(o.tglRequest);
+      if (o.estimasi) setEstimasi(o.estimasi);
+      setRouteKm(0);
+    } catch {
+      /* abaikan isian yang rusak */
+    }
+  }, []);
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -112,7 +138,8 @@ export const NotaMessengerPage: React.FC = () => {
   };
 
   const applyExample = (ex: { distanceKm: number; jobs: NotaJob[]; namaAgent: string }) => {
-    setDistanceKm(ex.distanceKm);
+    // Contoh berisi jarak total; 1 alamat → KM rute sekali jalan = total ÷ 2.
+    setRouteKm(routeDistance(1, ex.jobs.filter((j) => j.alamat.trim()).length).multiplier === 2 ? ex.distanceKm / 2 : ex.distanceKm);
     setJobs(ex.jobs);
     setNamaAgent(ex.namaAgent);
     setKantor('HUB CIBUBUR');
@@ -126,13 +153,9 @@ export const NotaMessengerPage: React.FC = () => {
   return (
     <section className="bg-stone-50 min-h-[70vh] py-8 sm:py-12">
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6">
-        <p className="text-xs text-slate-500">Messenger</p>
-        <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-slate-950">Nota Smart Messenger</h1>
-        <p className="mt-1 text-sm text-slate-600">Hitung tagihan messenger pemasangan banner dan unduh notanya.</p>
-
-        <div className="mt-6">
-          <OrderInbox />
-        </div>
+        <p className="text-xs text-slate-500">Smart Messenger</p>
+        <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-slate-950">Nota</h1>
+        <p className="mt-1 text-sm text-slate-600">Cek rute di Google Maps, hitung tagihan messenger, lalu unduh atau kirim notanya.</p>
 
         <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-5 space-y-5">
@@ -183,17 +206,7 @@ export const NotaMessengerPage: React.FC = () => {
                   Titik
                 </button>
               </div>
-              <label className="mt-3 block text-xs font-semibold text-slate-700">
-                Jarak akumulasi (KM) — total perjalanan, bukan per alamat
-                <input
-                  type="number"
-                  min={0}
-                  step={0.1}
-                  value={distanceKm || ''}
-                  onChange={(e) => setDistanceKm(Math.max(0, num(e.target.value)))}
-                  className={`${input} mt-1`}
-                />
-              </label>
+
               <ul className="mt-3 space-y-3">
                 {jobs.map((job, i) => (
                   <li key={i} className="rounded-xl border border-slate-200 p-3 space-y-2">
@@ -225,6 +238,50 @@ export const NotaMessengerPage: React.FC = () => {
                   </li>
                 ))}
               </ul>
+
+              <div className="mt-4 rounded-xl bg-amber-50/70 p-3 ring-1 ring-amber-200">
+                <p className="text-xs font-bold text-slate-800">Jarak (Google Maps)</p>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  {stops <= 1
+                    ? 'Buka rute Kantor HUB → alamat, pilih rute yang dipakai, lalu ketik KM-nya. Portal menghitung pulang-pergi (× 2).'
+                    : 'Buka rute keliling Kantor HUB → semua alamat → kembali ke Kantor, pilih rute, lalu ketik total KM-nya.'}
+                </p>
+                <div className="mt-2 flex flex-wrap items-end gap-2">
+                  <a
+                    href={routeUrl ?? undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-disabled={!routeUrl}
+                    onClick={(e) => !routeUrl && e.preventDefault()}
+                    className={`${btn} border-slate-950 bg-slate-950 text-white ${routeUrl ? 'hover:bg-slate-800' : 'pointer-events-none opacity-50'}`}
+                  >
+                    <MapPinned className="w-4 h-4" /> Buka rute di Google Maps
+                  </a>
+                  <label className="min-w-[140px] flex-1 text-xs font-semibold text-slate-700">
+                    KM rute dipilih
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.1}
+                      inputMode="decimal"
+                      value={routeKm || ''}
+                      onChange={(e) => setRouteKm(Math.max(0, num(e.target.value)))}
+                      placeholder="mis. 3,7"
+                      className={`${input} mt-1`}
+                    />
+                  </label>
+                </div>
+                {routeKm > 0 && (
+                  <p className="mt-2 text-xs text-slate-700">
+                    Jarak akumulasi:{' '}
+                    <b>
+                      {multiplier === 2 ? `${formatNumberId(routeKm)} × 2 = ` : ''}
+                      {formatNumberId(distanceKm)} KM
+                    </b>
+                    {config.enableMinimumBbm && distanceKm < config.minimumDistanceKm ? ` → dibulatkan ke minimum ${formatNumberId(config.minimumDistanceKm)} KM (${formatRupiah(config.minimumBbm)})` : ''}
+                  </p>
+                )}
+              </div>
             </div>
 
             <details className={card}>
@@ -269,7 +326,7 @@ export const NotaMessengerPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    setDistanceKm(0);
+                    setRouteKm(0);
                     setJobs([emptyJob()]);
                     setNamaAgent('');
                   }}

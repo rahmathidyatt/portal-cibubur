@@ -10,7 +10,7 @@ export interface DeskMenu {
   reserved?: boolean;
 }
 
-export type KantorGroup = 'Ringkasan' | 'Operasional' | 'Messenger' | 'Konten portal' | 'Finance';
+export type KantorGroup = 'Ringkasan' | 'Operasional' | 'Smart Messenger' | 'Konten portal' | 'Finance';
 
 export const DESK_MENUS: DeskMenu[] = [
   { id: 'statistik', short: 'Statistik', full: 'Statistik portal', group: 'Ringkasan', prop: 'chart' },
@@ -29,7 +29,8 @@ export const DESK_MENUS: DeskMenu[] = [
   { id: 'surat', short: 'Surat Layanan', full: 'Surat Layanan', group: 'Operasional', prop: 'mail' },
   { id: 'flyer', short: 'Flyer Agen', full: 'Flyer Agen', group: 'Operasional', prop: 'flyer' },
   { id: 'banner', short: 'Banner', full: 'Banner: Banner, Banner Unit', group: 'Operasional', prop: 'banner' },
-  { id: 'messenger', short: 'Messenger', full: 'Nota Smart Messenger', group: 'Messenger', prop: 'helmet' },
+  { id: 'messenger-order', short: 'Order', full: 'Smart Messenger: Order masuk', group: 'Smart Messenger', prop: 'helmet' },
+  { id: 'messenger', short: 'Nota', full: 'Smart Messenger: Nota', group: 'Smart Messenger', prop: 'helmet' },
   { id: 'jingle', short: 'Jingle', full: 'Jingle Brighton', group: 'Konten portal', prop: 'headphones' },
   { id: 'ultah', short: 'Ulang Tahun', full: 'Ulang tahun agen', group: 'Konten portal', prop: 'cake' },
   { id: 'epigram', short: 'Epigram', full: 'Epigram (ajari bot & pertanyaan baru)', group: 'Konten portal', prop: 'sio' },
@@ -67,6 +68,7 @@ export const ROUTE_TO_DESK: Partial<Record<PortalRoute, string>> = {
   'staf-laporan-banner': 'banner',
   'staf-banner-unit': 'banner',
   'staf-nota': 'messenger',
+  'staf-messenger-order': 'messenger-order',
   'staf-jingle': 'jingle',
   'staf-ulang-tahun': 'ultah',
   'staf-minbur': 'epigram',
@@ -80,14 +82,14 @@ export function deskForRoute(route: string | null | undefined): string | null {
 export const GROUP_COLOR: Record<KantorGroup, string> = {
   Ringkasan: '#2563eb',
   Operasional: '#c98a00',
-  Messenger: '#ea580c',
+  'Smart Messenger': '#ea580c',
   'Konten portal': '#db2777',
   Finance: '#64748b'
 };
 export const GROUP_TINT: Record<KantorGroup, string> = {
   Ringkasan: 'rgba(37,99,235,.08)',
   Operasional: 'rgba(245,184,0,.12)',
-  Messenger: 'rgba(234,88,12,.09)',
+  'Smart Messenger': 'rgba(234,88,12,.09)',
   'Konten portal': 'rgba(219,39,119,.08)',
   Finance: 'rgba(100,116,139,.09)'
 };

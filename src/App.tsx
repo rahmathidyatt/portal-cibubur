@@ -4,7 +4,7 @@
  */
 
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { Menu, X, LogIn, LogOut, ShieldCheck, LayoutDashboard, StickyNote } from 'lucide-react';
+import { Menu, X, LogIn, LogOut, ShieldCheck, LayoutDashboard, StickyNote, House, WandSparkles, CalendarClock, TrendingUp, Crown } from 'lucide-react';
 import { officeAnniversary } from './utils/anniversary';
 import { recordVisit } from './services/analytics';
 import { todayInJakarta } from './utils/schedule';
@@ -63,6 +63,7 @@ const SuratLayananPage = lazy(() => import('./features/surat/SuratLayananPage').
 const StikerNamaPage = lazy(() => import('./features/stiker/StikerNamaPage').then((m) => ({ default: m.StikerNamaPage })));
 const StudioPage = lazy(() => import('./features/studio/StudioPage').then((m) => ({ default: m.StudioPage })));
 const NotesPage = lazy(() => import('./features/notes/NotesPage').then((m) => ({ default: m.NotesPage })));
+const OrderMasukPage = lazy(() => import('./features/nota/OrderMasukPage').then((m) => ({ default: m.OrderMasukPage })));
 const NotaMessengerPage = lazy(() =>
   import('./features/nota/NotaMessengerPage').then((m) => ({ default: m.NotaMessengerPage }))
 );
@@ -76,6 +77,15 @@ import { FEATURES } from './data/features';
 import { AccessibilityMenu } from './features/a11y/AccessibilityMenu';
 
 /** Menu utama (urut kiri ke kanan). Reservasi (Dealing Room) tampil bila fiturnya dinyalakan. */
+/** Ikon menu untuk bar bawah di HP. */
+const NAV_ICONS: Partial<Record<PortalRoute, typeof House>> = {
+  beranda: House,
+  epigram: WandSparkles,
+  floortime: CalendarClock,
+  'insight-properti': TrendingUp,
+  'business-manager': Crown
+};
+
 const NAV_LINKS: { href: string; route: PortalRoute; label: string }[] = [
   { href: '#beranda', route: 'beranda', label: 'Beranda' },
   { href: '#epigram', route: 'epigram', label: 'Epigram' },
@@ -146,7 +156,15 @@ function PortalApp() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, [visitorRoute]);
-  const pill = visitorRoute && scrolled;
+  // Di HP (layar < 768px) menu pindah ke bar bawah, jadi header tidak berubah menjadi pil.
+  const [wide, setWide] = useState(() => typeof window === 'undefined' || window.matchMedia('(min-width: 768px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const on = () => setWide(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  const pill = visitorRoute && scrolled && wide;
 
   // Statistik: catat halaman yang dibuka (sekali per halaman per sesi browser).
   useEffect(() => {
@@ -160,7 +178,11 @@ function PortalApp() {
     route === 'beranda' || onStudio || route === 'floortime' || route === 'dealing-room' || route === 'insight-properti' || route === 'business-manager';
 
   return (
-    <div className={`min-h-screen flex flex-col text-slate-900 ${onHome ? 'relative isolate' : 'bg-white'}`}>
+    <div
+      className={`min-h-screen flex flex-col text-slate-900 ${onHome ? 'relative isolate' : 'bg-white'} ${
+        visitorRoute ? 'pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-0' : ''
+      }`}
+    >
       {onHome && (
         <div aria-hidden="true" className="glass-bg">
           <span className="glass-blob glass-blob-1" />
@@ -260,7 +282,7 @@ function PortalApp() {
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-expanded={mobileMenuOpen}
               aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
-              className="lg:hidden p-2 text-slate-700 hover:text-slate-950 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+              className={`${visitorRoute && !isAdmin ? 'hidden md:inline-flex' : ''} lg:hidden p-2 text-slate-700 hover:text-slate-950 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer`}
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -376,12 +398,14 @@ function PortalApp() {
       <LoginDialog open={loginOpen} onClose={handleCloseLogin} />
 
       <SiteFooter isAdmin={isAdmin} onLogin={() => setLoginOpen(true)} glass={onHome} staff={isStaffRoute(route)} />
-      {isAdmin && (
+      {/* Jingle hanya untuk operasional; akun messenger tidak memutarnya. */}
+      {isAdmin && !messenger && (
         <Suspense fallback={null}>
-          <JinglePlayer />
+          <JinglePlayer raised={visitorRoute} />
         </Suspense>
       )}
-      {!isStaffRoute(route) && !onNotes && !onStudio && <Minbur />}
+      {FEATURES.epigramMascot && !isStaffRoute(route) && !onNotes && !onStudio && <Minbur />}
+      {visitorRoute && <MobileTabBar route={route} />}
     </div>
   );
 }
@@ -413,6 +437,8 @@ function StaffPage({ route }: { route: PortalRoute }) {
       return <FloorTimeSchedulerPage />;
     case 'staf-nota':
       return <NotaMessengerPage />;
+    case 'staf-messenger-order':
+      return <OrderMasukPage />;
     case 'staf-training':
       return <TrainingPage />;
     case 'staf-medpro':
@@ -474,7 +500,7 @@ function SiteFooter({ isAdmin, onLogin, glass, staff }: { isAdmin: boolean; onLo
   const anniv = officeAnniversary(OFFICE_IDENTITY.foundedDate, today);
   const copyright = (
     <span>
-      © {today.slice(0, 4)} Centrum Cibubur
+      © {today.slice(0, 4)} Portal Cibubur
     </span>
   );
   const login = !isAdmin && (
@@ -495,8 +521,8 @@ function SiteFooter({ isAdmin, onLogin, glass, staff }: { isAdmin: boolean; onLo
   if (!staff) {
     return (
       <footer className={glass ? 'border-t border-white/80' : 'border-t border-slate-200'}>
-        {/* Di HP digeser ke kanan supaya tidak tertutup tombol bulat melayang di kiri bawah. */}
-        <div className="max-w-[1140px] mx-auto pl-[68px] pr-3 py-4 sm:px-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-700">
+        {/* Rata tengah; di HP diberi jarak kiri-kanan supaya tidak tertutup tombol bulat melayang. */}
+        <div className="max-w-[1140px] mx-auto px-[68px] py-4 sm:px-6 flex flex-wrap items-center justify-center text-center gap-x-3 gap-y-1 text-xs text-neutral-700">
           {copyright}
           {login}
           {annivNote}
@@ -509,8 +535,8 @@ function SiteFooter({ isAdmin, onLogin, glass, staff }: { isAdmin: boolean; onLo
     <footer className={glass ? 'border-t border-white/80' : 'border-t border-slate-200'}>
       {/* Semboyan staf CHASE paling bawah halaman admin; baris info ada di dalam pitanya. */}
       <ValuesBand>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-neutral-800">
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="flex flex-col items-center gap-1 text-center text-xs text-neutral-800">
+          <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
             {copyright}
             {login}
           </p>
@@ -518,5 +544,40 @@ function SiteFooter({ isAdmin, onLogin, glass, staff }: { isAdmin: boolean; onLo
         </div>
       </ValuesBand>
     </footer>
+  );
+}
+
+/** Bar menu bawah untuk HP (halaman pengunjung); tablet & PC memakai header pil. */
+function MobileTabBar({ route }: { route: PortalRoute }) {
+  return (
+    <nav
+      aria-label="Menu utama"
+      className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-amber-100 bg-white/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.25)] backdrop-blur-xl backdrop-saturate-150"
+    >
+      <ul className="mx-auto grid max-w-[480px] grid-cols-5 px-1.5 pt-1.5 pb-1">
+        {NAV_LINKS.slice(0, 5).map((link) => {
+          const Icon = NAV_ICONS[link.route] ?? House;
+          const on = route === link.route;
+          return (
+            <li key={link.href}>
+              <a
+                href={link.href}
+                aria-current={on ? 'page' : undefined}
+                className="group flex flex-col items-center gap-0.5 rounded-xl py-1 text-[11px] font-semibold leading-tight text-slate-500 active:scale-95 transition"
+              >
+                <span
+                  className={`grid h-8 w-12 place-items-center rounded-full transition-colors ${
+                    on ? 'bg-amber-300 text-slate-950' : 'text-slate-500 group-hover:bg-amber-50 group-hover:text-slate-900'
+                  }`}
+                >
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className={on ? 'text-slate-950' : ''}>{link.label}</span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }

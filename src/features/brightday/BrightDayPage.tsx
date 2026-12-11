@@ -8,7 +8,7 @@ import { downloadBytes } from '../floortime/posterRenderer';
 import {
   BRIGHT_DAY_LOCATION,
   CHECK_ITEMS,
-  RETENTION_DAYS,
+  RETENTION_MONTHS,
   applyChoice,
   daysLeft,
   expiresAt,
@@ -200,7 +200,7 @@ export const BrightDayPage: React.FC = () => {
           <div>
             <h1 className="text-2xl font-bold text-slate-950">Report</h1>
             <p className="mt-1 text-sm text-slate-600">
-              Checklist Bright Day Onsite, laporan after event, dan foto lampiran dalam satu PDF. Laporan disimpan {RETENTION_DAYS} hari
+              Checklist Bright Day Onsite, laporan after event, dan foto lampiran dalam satu PDF. Laporan disimpan {RETENTION_MONTHS} bulan
               lalu terhapus otomatis.
             </p>
           </div>
@@ -218,7 +218,7 @@ export const BrightDayPage: React.FC = () => {
             {reports === null ? (
               <p className="mt-3 text-sm text-slate-500">Memuat…</p>
             ) : reports.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-500">Belum ada laporan dalam {RETENTION_DAYS} hari terakhir.</p>
+              <p className="mt-3 text-sm text-slate-500">Belum ada laporan dalam {RETENTION_MONTHS} bulan terakhir.</p>
             ) : (
               <ul className="mt-3 divide-y divide-slate-100">
                 {reports.map((r) => (

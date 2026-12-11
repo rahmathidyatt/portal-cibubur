@@ -15,7 +15,7 @@ interface AdminShellProps {
 }
 
 /** Urutan grup sidebar. Finance & Messenger berada di bawah Operasional; grup boleh kosong dulu. */
-const GROUP_ORDER = ['Ringkasan', 'Operasional', 'Finance', 'Messenger', 'Konten portal'];
+const GROUP_ORDER = ['Ringkasan', 'Operasional', 'Finance', 'Smart Messenger', 'Konten portal'];
 const GROUPS = [...new Set([...GROUP_ORDER, ...STAFF_LINKS.map((l) => l.group)])];
 
 type StaffLink = (typeof STAFF_LINKS)[number];
@@ -47,7 +47,7 @@ const Badge: React.FC<{ count: number }> = ({ count }) =>
 
 const useBadges = (): Partial<Record<PortalRoute, number>> => {
   const orders = useOrders();
-  return { 'staf-nota': orders ? orders.filter((o) => o.status === 'belum').length : 0 };
+  return { 'staf-messenger-order': orders ? orders.filter((o) => o.status === 'belum').length : 0 };
 };
 
 const SidebarLink: React.FC<{ link: StaffLink; route: PortalRoute; badge?: number }> = ({ link, route, badge = 0 }) => {
@@ -137,7 +137,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ route, email, children }
   // Peran Messenger hanya melihat grup Messenger; menu lain disembunyikan sampai peran diketahui.
   const role = useMyRole();
   const badges = useBadges();
-  const links = STAFF_LINKS.filter((l) => (role === 'messenger' ? l.group === 'Messenger' : role !== null && (!('superOnly' in l && l.superOnly) || superAdmin)));
+  const links = STAFF_LINKS.filter((l) => (role === 'messenger' ? l.group === 'Smart Messenger' : role !== null && (!('superOnly' in l && l.superOnly) || superAdmin)));
   const [collapsed, setCollapsedState] = useState<boolean>(readCollapsed);
   const [openParents, setOpenParents] = useState<Set<string>>(new Set());
   const toggleParent = (name: string) =>

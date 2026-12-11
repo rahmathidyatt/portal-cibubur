@@ -48,7 +48,8 @@ function isTouchDevice(): boolean {
  * mulai pada sentuhan/klik/tombol pertama. Di HP/tablet tidak diputar otomatis.
  * Jeda dan mode ringkas diingat di perangkat ini.
  */
-export const JinglePlayer: React.FC = () => {
+/** `raised`: naik sedikit supaya tidak menutupi bar menu bawah di HP (halaman pengunjung). */
+export const JinglePlayer: React.FC<{ raised?: boolean }> = ({ raised = false }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [tracks, setTracks] = useState<Jingle[]>([]);
@@ -154,7 +155,7 @@ export const JinglePlayer: React.FC = () => {
     'grid h-7 w-7 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-900/5 hover:text-slate-950 cursor-pointer';
 
   return (
-    <div ref={rootRef} data-jingle className="fixed bottom-[84px] right-3 sm:bottom-[120px] sm:right-4 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col items-end">
+    <div ref={rootRef} data-jingle className={`fixed ${raised ? 'bottom-[84px] md:bottom-5' : 'bottom-4 sm:bottom-5'} right-3 sm:right-4 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col items-end`}>
       <audio
         ref={audioRef}
         preload="none"

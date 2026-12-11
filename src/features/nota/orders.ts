@@ -68,3 +68,24 @@ export function taskText(o: Pick<MessengerOrder, 'task' | 'task_other'>): string
   const other = (o.task_other ?? '').trim();
   return [base, other].filter(Boolean).join(' · ') || 'Tugas lainnya';
 }
+
+/** Bulan masuk order (WIB), "YYYY-MM". */
+export const orderMonth = (o: MessengerOrder) => new Date(Date.parse(o.submitted_at) + 7 * 3600_000).toISOString().slice(0, 7);
+
+/** Cocok dengan kata kunci (agen, unit, alamat, tugas). */
+export function matchesOrder(o: MessengerOrder, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [o.agent, o.unit, o.address, o.task, o.task_other ?? ''].join(' ').toLowerCase().includes(q);
+}
+
+/** Order → isian awal Nota (nama agen tanpa kode, alamat, tugas, tanggal). */
+export function orderToNota(o: MessengerOrder): { namaAgent: string; alamat: string; tugas: string; tglRequest: string; estimasi: string | null } {
+  return {
+    namaAgent: o.agent.replace(/\s*\([^)]*\)\s*$/, '').trim().toUpperCase(),
+    alamat: o.address.trim(),
+    tugas: taskText(o),
+    tglRequest: new Date(Date.parse(o.submitted_at) + 7 * 3600_000).toISOString().slice(0, 10),
+    estimasi: o.work_date
+  };
+}

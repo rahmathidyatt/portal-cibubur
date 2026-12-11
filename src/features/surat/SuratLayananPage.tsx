@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ClipboardPaste, Download, ImagePlus, Loader2 } from 'lucide-react';
 import { PhoneField } from './PhoneField';
+import { AgentLinkFill } from '../flyer/AgentLinkFill';
+import { areaOf, dataUrlToImage, type AgentProfile } from '../flyer/agentProfile';
 import { type SuratData } from './suratLayout';
 import { renderSurat, suratPdf } from './suratRender';
 
@@ -51,6 +53,21 @@ export const SuratLayananPage: React.FC = () => {
 
   const set = (k: keyof SuratData) => (e: React.ChangeEvent<HTMLInputElement>) => setData((d) => ({ ...d, [k]: e.target.value }));
   const ready = !!(photo && data.nama.trim() && data.jabatan.trim() && data.bisnisUnit.trim() && data.telepon.replace(/\D/g, '').length >= 9 && data.tradeArea.trim());
+
+  /** Isi otomatis dari profil brighton.co.id. */
+  const fillFromProfile = async (p: AgentProfile) => {
+    setData((d) => ({
+      ...d,
+      nama: p.name || d.nama,
+      kode: p.code || d.kode,
+      jabatan: p.position || d.jabatan,
+      bisnisUnit: p.officeName || d.bisnisUnit,
+      telepon: p.phone || d.telepon,
+      teleponTampil: p.phone ? '' : d.teleponTampil,
+      tradeArea: areaOf(p.area, ' & ') || d.tradeArea
+    }));
+    if (p.photo) setPhoto(await dataUrlToImage(p.photo));
+  };
 
   const takePhoto = async (blob: Blob) => {
     setError(null);
@@ -138,6 +155,7 @@ export const SuratLayananPage: React.FC = () => {
         <div className="mt-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <div className={card}>
+              <AgentLinkFill onFill={fillFromProfile} />
               <p className="text-sm font-bold text-slate-950">Foto agen</p>
               <div className="mt-3 flex items-center gap-4">
                 <div className="grid h-20 w-20 flex-none place-items-center overflow-hidden rounded-full bg-[#FFD200] ring-1 ring-slate-200">
