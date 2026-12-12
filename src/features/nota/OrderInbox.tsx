@@ -1,5 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { BadgeCheck, CalendarDays, ClipboardList, Inbox, Loader2, MapPin, Receipt, Search } from 'lucide-react';
+import { BadgeCheck, CalendarDays, ClipboardList, FileDown, Inbox, Loader2, MapPin, Receipt, Search } from 'lucide-react';
+import { downloadBytes } from '../floortime/posterRenderer';
+import { latestNotaByOrder, useNotas } from './notaStore';
+import { buildOrderRekapPdf, rekapRows } from './orderRekapPdf';
 import { useAdmin } from '../../hooks/useAdmin';
 import { todayInJakarta } from '../../utils/schedule';
 import { refreshOrders, setOrderStatus, useOrders } from './orderStore';
@@ -127,6 +130,8 @@ const PAGE = 12;
 export const OrderInbox: React.FC<{ onNota?: (o: MessengerOrder) => void }> = ({ onNota }) => {
   const { session, auth } = useAdmin();
   const orders = useOrders();
+  const notas = useNotas();
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [filter, setFilter] = useState<Filter>('belum');
   const [limit, setLimit] = useState(PAGE);
   const [month, setMonth] = useState('');
@@ -168,6 +173,27 @@ export const OrderInbox: React.FC<{ onNota?: (o: MessengerOrder) => void }> = ({
   };
 
   const tabs: Filter[] = ['belum', 'proses', 'selesai', 'semua'];
+
+  /** Rekap PDF untuk HRD: daftar yang sedang tampil (saringan status, bulan & kata kunci) + KM & biaya dari nota. */
+  const downloadRekap = async () => {
+    setPdfBusy(true);
+    setError(null);
+    try {
+      const monthText = month ? monthFmt.format(new Date(`${month}-01T00:00:00Z`)) : 'Semua bulan';
+      const statusText = filter === 'semua' ? 'Semua status' : STATUS_LABEL[filter];
+      const subtitle = [monthText, statusText, query.trim() ? `Kata kunci "${query.trim()}"` : ''].filter(Boolean).join(' · ');
+      const bytes = await buildOrderRekapPdf(rekapRows(shown, latestNotaByOrder(notas ?? [])), {
+        subtitle,
+        printedAt: timeFmt.format(new Date())
+      });
+      const name = `Rekap Order Smart Messenger ${monthText}${filter === 'semua' ? '' : ` ${statusText}`}.pdf`.replace(/[\\/:*?"<>|]/g, ' ');
+      downloadBytes(bytes, name, 'application/pdf');
+    } catch {
+      setError('Rekap PDF gagal dibuat. Coba lagi.');
+    } finally {
+      setPdfBusy(false);
+    }
+  };
 
   return (
     <div className="overflow-hidden rounded-3xl bg-amber-50 p-4 text-slate-900 ring-1 ring-amber-200 sm:p-5">
@@ -256,6 +282,16 @@ export const OrderInbox: React.FC<{ onNota?: (o: MessengerOrder) => void }> = ({
             ))}
           </select>
         </label>
+        <button
+          type="button"
+          disabled={pdfBusy || shown.length === 0 || notas === null}
+          onClick={() => void downloadRekap()}
+          title="Rekap order yang sedang tampil (status, bulan & pencarian) beserta KM dan biaya nota"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-slate-950 px-3 py-2 text-sm font-bold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {pdfBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
+          Unduh rekap PDF ({shown.length})
+        </button>
       </div>
 
       {error && <p className="mt-3 rounded-lg bg-red-50 p-2.5 text-sm text-red-800 ring-1 ring-red-200">{error}</p>}

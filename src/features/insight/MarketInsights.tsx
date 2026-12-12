@@ -304,9 +304,12 @@ const ClosingSection: React.FC = () => {
       <Head Icon={Store} title="Closing Brighton HUB Cibubur" sub={`Dari data closing yang dicatat di portal sejak ${since}. Tanpa nama agen.`} />
       <div className="mt-4 grid gap-6 lg:grid-cols-3">
         <div>
-          <p className="font-display text-3xl font-extrabold text-slate-950">{stats.total}</p>
-          <p className="text-xs text-slate-500">transaksi tercatat</p>
-          <ul className="mt-3 space-y-1 text-xs">
+          {/* Judul kolom sejajar dengan dua kolom lain; total ada di kanan judul. */}
+          <p className="flex justify-between gap-3 text-xs font-bold text-slate-700">
+            <span>Transaksi tercatat</span>
+            <span className="tabular-nums text-slate-950">{stats.total}</span>
+          </p>
+          <ul className="mt-2 space-y-1 text-xs">
             {CLOSING_TYPES.map((t) => (
               <li key={t} className="flex justify-between gap-3">
                 <span className="text-slate-700">{t}</span>

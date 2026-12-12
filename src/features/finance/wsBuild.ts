@@ -737,7 +737,8 @@ function connecting(inp: WsInput, checks: WsCheck[]): XSheet {
 /* ================================================================ semua */
 
 export function wsFileName(unit: string, month: string, year: number): string {
-  return `3A. Laporan WS ${unit} ${month} ${year}.xlsx`.replace(/[\\/:*?"<>|]/g, ' ');
+  const title = (t: string) => t.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+  return `Laporan Unit ${title(unit)} ${title(month)} ${year}.xlsx`.replace(/[\\/:*?"<>|]/g, ' ');
 }
 
 export function buildWs(inp: WsInput): WsResult {

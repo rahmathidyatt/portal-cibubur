@@ -9,6 +9,7 @@ import { T, buildOffice } from './office';
 import { loadPrayerTimes } from './prayerStore';
 import { listPresence } from './presenceStore';
 import { useIsSuperAdmin } from './superAdmin';
+import { DisplaySwitches } from './DisplaySwitches';
 import { FALLBACK_PRAYER, formatClock, localDate, localMinutes, type PrayerTimes } from './time';
 
 const POLL_MS = 10_000;
@@ -221,6 +222,8 @@ export const KantorPage: React.FC = () => {
     <section className="min-h-[70vh] bg-stone-50 py-8 sm:py-10">
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         {error && <p className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200">{error}</p>}
+
+        <DisplaySwitches />
 
         <div className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)] ring-1 ring-slate-200">
           <h1 className="border-b border-slate-100 px-4 py-3 text-center text-sm font-bold text-slate-950">Ruang kerja</h1>

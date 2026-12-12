@@ -120,7 +120,7 @@ export const StudioPage: React.FC = () => {
         <p className="text-xs text-slate-500">Alat bantu agen</p>
         <h1 className="mt-1 text-2xl font-bold text-slate-950">Epigram</h1>
 
-        <div role="tablist" aria-label="Alat Epigram" className="mt-6 flex gap-2 overflow-x-auto pb-1">
+        <div role="tablist" aria-label="Alat Epigram" className="mt-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           {tools.map(({ id, label: text, Icon }) => (
             <button
               key={id}
@@ -128,7 +128,7 @@ export const StudioPage: React.FC = () => {
               role="tab"
               aria-selected={tool === id}
               onClick={() => setTool(id)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[15px] [&>svg]:shrink-0 font-semibold leading-tight transition-colors cursor-pointer sm:min-h-0 sm:shrink-0 sm:rounded-full sm:px-3.5 sm:text-sm ${
                 tool === id ? 'bg-slate-950 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:text-slate-950'
               }`}
             >
@@ -141,7 +141,7 @@ export const StudioPage: React.FC = () => {
         {/* Semua alat tetap terpasang agar foto & isian tidak hilang saat berpindah tab. */}
         <div className="mt-5">
           <div hidden={tool !== 'foto'}>
-            <div role="tablist" aria-label="Edit foto" className="mb-4 inline-flex max-w-full gap-1 overflow-x-auto rounded-xl bg-white p-1 ring-1 ring-slate-200">
+            <div role="tablist" aria-label="Edit foto" className="mb-4 grid grid-cols-1 gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-200 sm:inline-flex sm:max-w-full">
               {PHOTO_TOOLS.map(({ id, label: text, Icon }) => (
                 <button
                   key={id}
@@ -149,7 +149,7 @@ export const StudioPage: React.FC = () => {
                   role="tab"
                   aria-selected={photoTool === id}
                   onClick={() => setPhotoTool(id)}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
+                  className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-[15px] [&>svg]:shrink-0 font-semibold leading-tight transition-colors sm:min-h-0 sm:shrink-0 sm:text-sm ${
                     photoTool === id ? 'bg-amber-400 text-slate-950' : 'text-slate-600 hover:text-slate-950'
                   }`}
                 >

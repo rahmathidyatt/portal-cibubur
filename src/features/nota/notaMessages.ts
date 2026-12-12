@@ -17,6 +17,19 @@ export function greeting(minutes: number): string {
   return 'Selamat malam';
 }
 
+/** Pengirim BC nota: menentukan tanda tangan pesan. */
+export type NotaSender = 'Operasional' | 'Messenger';
+export const NOTA_SENDERS: NotaSender[] = ['Operasional', 'Messenger'];
+const signature = (sender: NotaSender) => `${sender} Brighton HUB Cibubur`;
+
+/** Nomor WhatsApp agen → format 62xxxxxxxxxx (null bila tidak valid). */
+export function normalizeWa(text: string): string | null {
+  let d = (text ?? '').replace(/\D/g, '');
+  if (d.startsWith('0')) d = `62${d.slice(1)}`;
+  else if (d.startsWith('8')) d = `62${d}`;
+  return /^62\d{8,13}$/.test(d) ? d : null;
+}
+
 function filledJobs(jobs: NotaJob[]): NotaJob[] {
   return jobs.filter((j) => j.alamat.trim() || j.tugas.trim());
 }
@@ -34,7 +47,7 @@ function addressee(meta: NotaMeta): string {
 }
 
 /** Pesan formal saat mengirim nota Smart Messenger kepada agen. */
-export function buildNotaMessage(meta: NotaMeta, jobs: NotaJob[], result: NotaResult, minutes: number): string {
+export function buildNotaMessage(meta: NotaMeta, jobs: NotaJob[], result: NotaResult, minutes: number, sender: NotaSender = 'Messenger'): string {
   const lines = [
     `${greeting(minutes)} ${addressee(meta)},`,
     '',
@@ -55,13 +68,13 @@ export function buildNotaMessage(meta: NotaMeta, jobs: NotaJob[], result: NotaRe
     'Terima kasih atas kepercayaannya.',
     '',
     'Hormat saya,',
-    'Messenger Brighton HUB Cibubur'
+    signature(sender)
   );
   return lines.join('\n');
 }
 
 /** Pesan pengantar saat mengirim foto dokumentasi hasil pekerjaan messenger. */
-export function buildPhotoMessage(meta: NotaMeta, jobs: NotaJob[], minutes: number): string {
+export function buildPhotoMessage(meta: NotaMeta, jobs: NotaJob[], minutes: number, sender: NotaSender = 'Messenger'): string {
   const lines = [
     `${greeting(minutes)} ${addressee(meta)},`,
     '',
@@ -76,7 +89,7 @@ export function buildPhotoMessage(meta: NotaMeta, jobs: NotaJob[], minutes: numb
     'Terima kasih.',
     '',
     'Hormat saya,',
-    'Messenger Brighton HUB Cibubur'
+    signature(sender)
   );
   return lines.join('\n');
 }

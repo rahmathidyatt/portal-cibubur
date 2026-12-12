@@ -5,6 +5,7 @@
 
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Menu, X, LogIn, LogOut, ShieldCheck, LayoutDashboard, StickyNote, House, WandSparkles, CalendarClock, TrendingUp, Crown } from 'lucide-react';
+import { useDisplaySettings } from './hooks/useDisplaySettings';
 import { officeAnniversary } from './utils/anniversary';
 import { recordVisit } from './services/analytics';
 import { todayInJakarta } from './utils/schedule';
@@ -165,6 +166,7 @@ function PortalApp() {
     return () => mq.removeEventListener('change', on);
   }, []);
   const pill = visitorRoute && scrolled && wide;
+  const display = useDisplaySettings();
 
   // Statistik: catat halaman yang dibuka (sekali per halaman per sesi browser).
   useEffect(() => {
@@ -404,7 +406,7 @@ function PortalApp() {
           <JinglePlayer raised={visitorRoute} />
         </Suspense>
       )}
-      {FEATURES.epigramMascot && !isStaffRoute(route) && !onNotes && !onStudio && <Minbur />}
+      {display.mascot && !isStaffRoute(route) && !onNotes && !onStudio && <Minbur />}
       {visitorRoute && <MobileTabBar route={route} />}
     </div>
   );

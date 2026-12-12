@@ -68,7 +68,7 @@ const SidebarLink: React.FC<{ link: StaffLink; route: PortalRoute; badge?: numbe
         />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">{label}</span>
-          <span className={`block truncate text-[11px] ${active ? 'text-slate-300' : 'text-slate-500'}`}>{hint}</span>
+          {hint && <span className={`block truncate text-[11px] ${active ? 'text-slate-300' : 'text-slate-500'}`}>{hint}</span>}
         </span>
         <Badge count={badge} />
       </a>

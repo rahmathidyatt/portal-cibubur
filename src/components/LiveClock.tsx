@@ -1,3 +1,4 @@
+import { useDisplaySettings } from '../hooks/useDisplaySettings';
 import React, { useEffect, useState } from 'react';
 import type { OfficeDaySchedule } from '../data/cibuburData';
 import { formatLongDateId, getOfficeStatus, todayInJakarta } from '../utils/schedule';
@@ -14,6 +15,7 @@ function partsInJakarta(d: Date): { hh: string; mm: string; ss: string } {
 export const DateClock: React.FC = () => {
   const [now, setNow] = useState<Date>(() => new Date());
   const weather = useOfficeWeather();
+  const display = useDisplaySettings();
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(id);
@@ -36,7 +38,7 @@ export const DateClock: React.FC = () => {
           <span className="ml-2 align-middle text-base font-semibold tracking-normal text-slate-500 sm:text-lg">WIB</span>
         </time>
       </div>
-      <WeatherCard data={weather.data} failed={weather.failed} />
+      {display.weather && <WeatherCard data={weather.data} failed={weather.failed} />}
     </div>
   );
 };

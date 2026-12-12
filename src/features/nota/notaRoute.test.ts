@@ -1,17 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mapsRouteUrl, routeDistance } from './notaRoute';
+import { mapsRouteUrl, OFFICE_MAPS_ORIGIN, routeDistance } from './notaRoute';
 
-const OFFICE = { lat: -6.36569, lon: 106.96531 };
+const OFFICE = 'Brighton Cibubur, Cileungsi';
 
 test('link Google Maps: 1 alamat sekali jalan, banyak alamat keliling', () => {
   assert.equal(mapsRouteUrl(['', '  '], OFFICE), null);
   const one = new URL(mapsRouteUrl(['Cluster Nashville Kota Wisata'], OFFICE)!);
-  assert.equal(one.searchParams.get('origin'), '-6.36569,106.96531');
+  assert.equal(one.searchParams.get('origin'), OFFICE);
+  assert.match(new URL(mapsRouteUrl(['X'])!).searchParams.get('origin')!, /^Brighton Cibubur - Jual Beli/);
+  assert.ok(OFFICE_MAPS_ORIGIN.includes('Canadian Broadway'));
   assert.equal(one.searchParams.get('destination'), 'Cluster Nashville Kota Wisata');
   assert.equal(one.searchParams.get('waypoints'), null);
   const two = new URL(mapsRouteUrl(['A  1', 'B'], OFFICE)!);
-  assert.equal(two.searchParams.get('destination'), '-6.36569,106.96531');
+  assert.equal(two.searchParams.get('destination'), OFFICE);
   assert.equal(two.searchParams.get('waypoints'), 'A 1|B');
 });
 

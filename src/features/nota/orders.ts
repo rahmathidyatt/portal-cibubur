@@ -80,8 +80,16 @@ export function matchesOrder(o: MessengerOrder, query: string): boolean {
 }
 
 /** Order → isian awal Nota (nama agen tanpa kode, alamat, tugas, tanggal). */
-export function orderToNota(o: MessengerOrder): { namaAgent: string; alamat: string; tugas: string; tglRequest: string; estimasi: string | null } {
+export function orderToNota(o: MessengerOrder): {
+  orderId: number;
+  namaAgent: string;
+  alamat: string;
+  tugas: string;
+  tglRequest: string;
+  estimasi: string | null;
+} {
   return {
+    orderId: o.id,
     namaAgent: o.agent.replace(/\s*\([^)]*\)\s*$/, '').trim().toUpperCase(),
     alamat: o.address.trim(),
     tugas: taskText(o),

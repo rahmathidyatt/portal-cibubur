@@ -173,10 +173,6 @@ export const FinanceReportPage: React.FC = () => {
       <div>
         <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-700">Finance</p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">Laporan</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Unggah 8 file ekspor akhir bulan (nomor 1–8), lalu unduh Laporan WS dalam satu file Excel. File diolah di browser ini saja dan
-          tidak disimpan ke server.
-        </p>
       </div>
 
       <section className={card}>

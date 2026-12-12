@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, Loader2, MapPinned, Plus, Send, Trash2 } from 'lucide-react';
+import { Download, Inbox, Loader2, MapPinned, Plus, Send, Share2, Trash2 } from 'lucide-react';
+import { useAdmin } from '../../hooks/useAdmin';
+import { useMyRole } from '../kantor/role';
+import { saveNota, useNotas, type NotaDraft, type SavedNota } from './notaStore';
 import { minutesNowInJakarta, todayInJakarta } from '../../utils/schedule';
 import { CopyTextBlock } from '../../components/CopyTextBlock';
 import { NOTA_FROM_ORDER_KEY } from './OrderMasukPage';
 import { mapsRouteUrl, routeDistance } from './notaRoute';
-import { OFFICE_COORDS } from '../weather/weather';
-import { buildNotaMessage, buildPhotoMessage } from './notaMessages';
+import { buildNotaMessage, buildPhotoMessage, normalizeWa, NOTA_SENDERS, type NotaSender } from './notaMessages';
 import { canvasToPng, downloadBytes } from '../floortime/posterRenderer';
 import {
   calculateTotal,
@@ -30,6 +32,8 @@ const card = 'bg-white border border-slate-200 rounded-2xl p-5';
 const btn =
   'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-bold rounded-lg border cursor-pointer disabled:opacity-50';
 
+const savedFmt = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
+
 export const NotaMessengerPage: React.FC = () => {
   const today = todayInJakarta();
   const [config, setConfig] = useState<NotaConfig>(DEFAULT_NOTA_CONFIG);
@@ -42,12 +46,20 @@ export const NotaMessengerPage: React.FC = () => {
   /** KM rute yang dipilih messenger di Google Maps. */
   const [routeKm, setRouteKm] = useState<number>(0);
   const [jobs, setJobs] = useState<NotaJob[]>([emptyJob()]);
+  const { session, auth } = useAdmin();
+  const role = useMyRole();
+  const notas = useNotas();
+  /** Order asal (dari Order masuk) & nota tersimpan yang sedang dibuka. */
+  const [orderId, setOrderId] = useState<number | null>(null);
+  const [notaId, setNotaId] = useState<string | null>(null);
+  const [waNumber, setWaNumber] = useState('');
+  const [senderPick, setSenderPick] = useState<NotaSender | null>(null);
+  const sender: NotaSender = senderPick ?? (role === 'messenger' ? 'Messenger' : 'Operasional');
+  const [saving, setSaving] = useState(false);
+  const waiting = (notas ?? []).filter((n) => n.status === 'menunggu');
   const stops = jobs.filter((j) => j.alamat.trim()).length;
   const { distanceKm, multiplier } = routeDistance(routeKm, stops);
-  const routeUrl = mapsRouteUrl(
-    jobs.map((j) => j.alamat),
-    OFFICE_COORDS
-  );
+  const routeUrl = mapsRouteUrl(jobs.map((j) => j.alamat));
 
   // Dari Order masuk → "Buat nota": isi otomatis nama agen, alamat, tugas & tanggal.
   useEffect(() => {
@@ -55,7 +67,9 @@ export const NotaMessengerPage: React.FC = () => {
       const raw = sessionStorage.getItem(NOTA_FROM_ORDER_KEY);
       if (!raw) return;
       sessionStorage.removeItem(NOTA_FROM_ORDER_KEY);
-      const o = JSON.parse(raw) as { namaAgent: string; alamat: string; tugas: string; tglRequest: string; estimasi: string | null };
+      const o = JSON.parse(raw) as { orderId?: number; namaAgent: string; alamat: string; tugas: string; tglRequest: string; estimasi: string | null };
+      setOrderId(typeof o.orderId === 'number' ? o.orderId : null);
+      setNotaId(null);
       setNamaAgent(o.namaAgent);
       setJobs([{ alamat: o.alamat, tugas: o.tugas, keterangan: '' }]);
       setTglRequest(o.tglRequest);
@@ -107,7 +121,9 @@ export const NotaMessengerPage: React.FC = () => {
     setSendNote(null);
     setError(null);
     try {
-      const text = buildNotaMessage(meta, jobs, result, minutesNowInJakarta());
+      const text = buildNotaMessage(meta, jobs, result, minutesNowInJakarta(), sender);
+      const wa = normalizeWa(waNumber);
+      if (waNumber.trim() && !wa) throw new Error('Nomor WhatsApp agen tidak valid. Contoh: 0812xxxxxxxx.');
       const png = await canvasToPng(await renderNotaCanvas(meta, jobs, result, config));
       const name = `nota_smart_messenger_${fileSuffix}.png`;
       const file = new File([png as BlobPart], name, { type: 'image/png' });
@@ -118,10 +134,18 @@ export const NotaMessengerPage: React.FC = () => {
       } catch {
         /* clipboard tidak diizinkan */
       }
-      if (navigator.canShare?.({ files: [file] })) {
+      let done = false;
+      if (wa) {
+        // Nomor agen diisi: langsung buka chat agen berisi teks BC; gambar nota diunduh untuk dilampirkan.
+        downloadBytes(png, name, 'image/png');
+        window.open(`https://wa.me/${wa}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+        setSendNote('Chat WhatsApp agen terbuka berisi teks BC dan gambar nota sudah diunduh. Lampirkan gambar nota di chat tersebut.');
+        done = true;
+      } else if (navigator.canShare?.({ files: [file] })) {
         try {
           await navigator.share({ files: [file], text });
           setSendNote(copied ? 'Bila teks BC tidak ikut terkirim, tempel (paste) di chat WhatsApp, teksnya sudah tersalin.' : null);
+          done = true;
         } catch (e) {
           if ((e as Error).name !== 'AbortError') throw e;
         }
@@ -129,12 +153,66 @@ export const NotaMessengerPage: React.FC = () => {
         downloadBytes(png, name, 'image/png');
         window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
         setSendNote('Gambar nota sudah diunduh dan WhatsApp terbuka berisi teks BC. Pilih kontak agen, lalu lampirkan gambar nota.');
+        done = true;
+      }
+      if (done) {
+        try {
+          await persist('terkirim');
+        } catch {
+          setError('Nota terkirim, tetapi catatan pengirimannya gagal disimpan.');
+        }
       }
     } catch (e) {
       setError((e as Error).message || 'Nota gagal dikirim.');
     } finally {
       setSending(false);
     }
+  };
+
+  const draft = (): NotaDraft => ({ tglRequest, namaAgent, kantor, pembayaran, rekening, estimasi, routeKm, jobs, config, waNumber });
+
+  /** Simpan nota ke daftar bersama (menunggu = diserahkan ke Operasional; terkirim = sudah dikirim ke agen). */
+  const persist = async (status: 'menunggu' | 'terkirim') => {
+    const id = await saveNota({ id: notaId, orderId, draft: draft(), total: result.total, distanceKm, status }, session?.email ?? '', auth);
+    setNotaId(id);
+    return id;
+  };
+
+  const handOver = async () => {
+    setError(null);
+    setSendNote(null);
+    if (!namaAgent.trim() || !jobs.some((j) => j.alamat.trim())) {
+      setError('Isi nama agen dan minimal satu alamat sebelum diserahkan.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await persist('menunggu');
+      setSendNote('Nota sudah diserahkan ke Operasional dan muncul di daftar “Nota menunggu dikirim”.');
+    } catch (e) {
+      setError((e as Error).message || 'Nota gagal disimpan.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openSaved = (n: SavedNota) => {
+    const d = n.data;
+    setTglRequest(d.tglRequest);
+    setNamaAgent(d.namaAgent);
+    setKantor(d.kantor);
+    setPembayaran(d.pembayaran);
+    setRekening(d.rekening);
+    setEstimasi(d.estimasi);
+    setRouteKm(d.routeKm);
+    setJobs(d.jobs.length ? d.jobs : [emptyJob()]);
+    setConfig({ ...DEFAULT_NOTA_CONFIG, ...d.config });
+    setWaNumber(d.waNumber ?? '');
+    setOrderId(n.order_id);
+    setNotaId(n.id);
+    setError(null);
+    setSendNote(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const applyExample = (ex: { distanceKm: number; jobs: NotaJob[]; namaAgent: string }) => {
@@ -159,6 +237,30 @@ export const NotaMessengerPage: React.FC = () => {
 
         <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-5 space-y-5">
+            {role !== 'messenger' && waiting.length > 0 && (
+              <div className={`${card} !border-amber-300 bg-amber-50/60`}>
+                <p className="flex items-center gap-2 text-sm font-bold text-slate-950">
+                  <Inbox className="h-4 w-4 text-amber-600" aria-hidden="true" /> Nota menunggu dikirim
+                  <span className="rounded-full bg-red-600 px-2 py-0.5 text-[11px] text-white">{waiting.length}</span>
+                </p>
+                <ul className="mt-3 space-y-2">
+                  {waiting.map((n) => (
+                    <li key={n.id} className={`flex items-center gap-3 rounded-xl bg-white p-3 ring-1 ${n.id === notaId ? 'ring-amber-400' : 'ring-slate-200'}`}>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-slate-900">{n.agent || 'Agen'}</span>
+                        <span className="block text-xs text-slate-500">
+                          {formatRupiah(n.total)} · {formatNumberId(n.distance_km)} KM · {savedFmt.format(new Date(n.created_at))}
+                          {n.created_by ? ` · ${n.created_by.split('@')[0]}` : ''}
+                        </span>
+                      </span>
+                      <button type="button" onClick={() => openSaved(n)} className={`${btn} border-slate-950 bg-slate-950 text-white`}>
+                        Buka
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className={card}>
               <p className="text-sm font-bold text-slate-950">1. Data request</p>
               <div className="mt-3 grid grid-cols-2 gap-3">
@@ -329,6 +431,9 @@ export const NotaMessengerPage: React.FC = () => {
                     setRouteKm(0);
                     setJobs([emptyJob()]);
                     setNamaAgent('');
+                    setWaNumber('');
+                    setOrderId(null);
+                    setNotaId(null);
                   }}
                   className={`${btn} border-slate-300 bg-white text-slate-800`}
                 >
@@ -387,6 +492,47 @@ export const NotaMessengerPage: React.FC = () => {
                   </button>
                 </div>
               </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="text-xs font-semibold text-slate-700">
+                  Dikirim oleh
+                  <div role="radiogroup" aria-label="Dikirim oleh" className="mt-1 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+                    {NOTA_SENDERS.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        role="radio"
+                        aria-checked={sender === s}
+                        onClick={() => setSenderPick(s)}
+                        className={`cursor-pointer rounded-lg px-3 py-2 text-sm font-bold ${sender === s ? 'bg-amber-400 text-slate-950 shadow-sm' : 'text-slate-600 hover:bg-white'}`}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <label className="text-xs font-semibold text-slate-700">
+                  No. WhatsApp agen (opsional)
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    value={waNumber}
+                    onChange={(e) => setWaNumber(e.target.value)}
+                    placeholder="mis. 0812xxxxxxxx"
+                    className={`${input} mt-1`}
+                  />
+                </label>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button type="button" disabled={saving} onClick={() => void handOver()} className={`${btn} border-slate-950 bg-white text-slate-950`}>
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Share2 className="w-4 h-4" />}
+                  Serahkan ke Operasional
+                </button>
+                {notaId && (
+                  <span className="text-xs text-slate-500">
+                    {(notas ?? []).find((n) => n.id === notaId)?.status === 'terkirim' ? 'Nota ini sudah tercatat terkirim.' : 'Nota ini tersimpan (menunggu dikirim).'}
+                  </span>
+                )}
+              </div>
               {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
               {sendNote && <p className="mt-2 rounded-lg bg-emerald-50 p-2.5 text-xs text-emerald-800 ring-1 ring-emerald-200">{sendNote}</p>}
               {previewUrl ? (
@@ -400,8 +546,8 @@ export const NotaMessengerPage: React.FC = () => {
                 <p className="text-sm font-bold text-slate-950">Pesan WhatsApp untuk agen</p>
                 <p className="mt-0.5 text-xs text-slate-500">Bahasa formal & sopan, siap disalin. Sesuaikan bila perlu sebelum dikirim.</p>
               </div>
-              <CopyTextBlock text={buildNotaMessage(meta, jobs, result, minutesNowInJakarta())} label="BC kirim nota" rows={12} />
-              <CopyTextBlock text={buildPhotoMessage(meta, jobs, minutesNowInJakarta())} label="BC kirim foto dokumentasi" rows={9} />
+              <CopyTextBlock text={buildNotaMessage(meta, jobs, result, minutesNowInJakarta(), sender)} label="BC kirim nota" rows={12} />
+              <CopyTextBlock text={buildPhotoMessage(meta, jobs, minutesNowInJakarta(), sender)} label="BC kirim foto dokumentasi" rows={9} />
             </div>
           </div>
         </div>

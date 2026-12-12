@@ -222,12 +222,11 @@ export const STAFF_LINKS = [
     href: '#staf-flyer',
     route: 'staf-flyer' as PortalRoute,
     label: 'Flyer Agen',
-    hint: '12 desain flyer terisi otomatis',
     Icon: LayoutTemplate
   },
   {
     group: 'Operasional',
-    parent: 'Banner',
+    parent: 'Report Banner',
     href: '#staf-laporan-banner',
     route: 'staf-laporan-banner' as PortalRoute,
     label: 'Banner',
@@ -236,7 +235,7 @@ export const STAFF_LINKS = [
   },
   {
     group: 'Operasional',
-    parent: 'Banner',
+    parent: 'Report Banner',
     href: '#staf-banner-unit',
     route: 'staf-banner-unit' as PortalRoute,
     label: 'Banner Unit',
@@ -248,7 +247,7 @@ export const STAFF_LINKS = [
     href: '#staf-finance-laporan',
     route: 'staf-finance-laporan' as PortalRoute,
     label: 'Laporan',
-    hint: '8 file ekspor → Laporan WS bulanan',
+    hint: 'Laporan bulanan',
     Icon: Calculator
   },
 

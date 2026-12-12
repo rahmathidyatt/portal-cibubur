@@ -5,16 +5,18 @@
  *  - ≥2 alamat : rute keliling Kantor → A → B → … → Kantor; KM dipakai apa adanya.
  */
 
-export interface LatLon {
-  lat: number;
-  lon: number;
-}
+/**
+ * Titik awal = listing Google Maps kantor (nama usaha + alamat). Memakai koordinat saja membuat Maps
+ * memilih tempat terdekat (warung di sebelah), jadi dipakai nama listing-nya.
+ */
+export const OFFICE_MAPS_ORIGIN =
+  'Brighton Cibubur - Jual Beli Sewa KPR Properti - Agen Properti Jawa Barat, Canadian Broadway CBB, Limus Nunggal, Cileungsi, Bogor';
 
 /** Link petunjuk arah Google Maps; null bila belum ada alamat. */
-export function mapsRouteUrl(addresses: string[], origin: LatLon): string | null {
+export function mapsRouteUrl(addresses: string[], origin: string = OFFICE_MAPS_ORIGIN): string | null {
   const stops = addresses.map((a) => a.replace(/\s+/g, ' ').trim()).filter(Boolean);
   if (stops.length === 0) return null;
-  const from = `${origin.lat},${origin.lon}`;
+  const from = origin;
   const params = new URLSearchParams({ api: '1', origin: from, travelmode: 'driving' });
   if (stops.length === 1) {
     params.set('destination', stops[0]);

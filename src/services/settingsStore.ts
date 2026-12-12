@@ -57,3 +57,51 @@ export async function saveBirthdayWish(wish: BirthdayWish, auth: AdminAuth): Pro
   }
   window.dispatchEvent(new Event(BIRTHDAY_WISH_CHANGED));
 }
+
+/* ------------------------------------------------ tampilan pengunjung */
+
+/** Saklar tampilan beranda/pengunjung yang diatur super admin di menu Kantor. */
+export interface DisplaySettings {
+  /** Maskot "Si O" (pembuka chat Epigram melayang). */
+  mascot: boolean;
+  /** Kartu cuaca di jam beranda. */
+  weather: boolean;
+}
+
+export const DEFAULT_DISPLAY: DisplaySettings = { mascot: false, weather: true };
+export const DISPLAY_CHANGED = 'display-settings-changed';
+const DISPLAY_LOCAL = 'portal-cibubur:display';
+
+const cleanDisplay = (v: Partial<DisplaySettings> | null | undefined): DisplaySettings => ({
+  mascot: typeof v?.mascot === 'boolean' ? v.mascot : DEFAULT_DISPLAY.mascot,
+  weather: typeof v?.weather === 'boolean' ? v.weather : DEFAULT_DISPLAY.weather
+});
+
+export async function getDisplaySettings(): Promise<DisplaySettings> {
+  const config = getSupabaseConfig();
+  if (!config) return cleanDisplay(readLocal<DisplaySettings | null>(DISPLAY_LOCAL, null));
+  try {
+    const res = await supabaseFetch(config, 'rest/v1/portal_settings?key=eq.display&select=value');
+    const rows = (await res.json()) as { value: Partial<DisplaySettings> }[];
+    return cleanDisplay(rows[0]?.value);
+  } catch {
+    return DEFAULT_DISPLAY;
+  }
+}
+
+export async function saveDisplaySettings(value: DisplaySettings, auth: AdminAuth): Promise<void> {
+  if (!auth.isAdmin) throw new Error('Hanya admin yang dapat mengubah tampilan.');
+  const config = getSupabaseConfig();
+  if (!config) {
+    writeLocal(DISPLAY_LOCAL, value);
+  } else {
+    const res = await supabaseFetch(config, 'rest/v1/portal_settings?on_conflict=key', {
+      method: 'POST',
+      accessToken: auth.accessToken,
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ key: 'display', value, updated_at: new Date().toISOString() })
+    });
+    if (!res.ok) throw new Error('Pengaturan gagal disimpan.');
+  }
+  window.dispatchEvent(new Event(DISPLAY_CHANGED));
+}

@@ -1334,3 +1334,33 @@ grant execute on function public.public_training_roster() to anon, authenticated
 alter table public.bc_schedules drop constraint if exists bc_schedules_kind_check;
 alter table public.bc_schedules add constraint bc_schedules_kind_check
   check (kind in ('manual', 'training-reminder', 'training-group', 'floortime-group'));
+
+-- ===================================================================
+-- Smart Messenger: nota tersimpan. Messenger menyerahkan nota ke Operasional (status menunggu),
+-- Operasional membuka & mengirim ke agen (status terkirim). KM & biaya dipakai di rekap order.
+-- ===================================================================
+create table if not exists public.messenger_notas (
+  id          uuid primary key default gen_random_uuid(),
+  order_id    bigint references public.messenger_orders (id) on delete set null,
+  data        jsonb not null,
+  agent       text not null default '' check (char_length(agent) <= 120),
+  total       integer not null default 0 check (total >= 0),
+  distance_km numeric(8, 2) not null default 0 check (distance_km >= 0),
+  status      text not null default 'menunggu' check (status in ('menunggu', 'terkirim')),
+  created_by  text default lower(auth.jwt() ->> 'email'),
+  created_at  timestamptz not null default now(),
+  sent_by     text,
+  sent_at     timestamptz,
+  check (pg_column_size(data) < 200000)
+);
+create index if not exists messenger_notas_status_idx on public.messenger_notas (status, created_at desc);
+create index if not exists messenger_notas_order_idx on public.messenger_notas (order_id);
+alter table public.messenger_notas enable row level security;
+revoke all on public.messenger_notas from anon, authenticated;
+grant select, insert, update on public.messenger_notas to authenticated;
+drop policy if exists "admin read messenger notas" on public.messenger_notas;
+create policy "admin read messenger notas" on public.messenger_notas for select to authenticated using (public.is_portal_admin());
+drop policy if exists "admin insert messenger notas" on public.messenger_notas;
+create policy "admin insert messenger notas" on public.messenger_notas for insert to authenticated with check (public.is_portal_admin());
+drop policy if exists "admin update messenger notas" on public.messenger_notas;
+create policy "admin update messenger notas" on public.messenger_notas for update to authenticated using (public.is_portal_admin()) with check (public.is_portal_admin());

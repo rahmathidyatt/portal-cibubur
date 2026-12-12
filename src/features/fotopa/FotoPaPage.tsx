@@ -1,5 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Download, ImagePlus, Loader2, RotateCcw, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Download,
+  ImagePlus,
+  Loader2,
+  RotateCcw,
+  Trash2,
+  ZoomIn,
+  ZoomOut
+} from 'lucide-react';
 import { detectFace, prepareModels, segmentPerson } from './ai';
 import {
   EXPORT_SIZES,
@@ -112,6 +126,46 @@ function download(blob: Blob, name: string) {
 }
 
 const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+
+/** Tombol yang mengulang langkahnya selama ditekan (klik sekali = 1 langkah). */
+const HoldButton: React.FC<{ label: string; onStep: () => void; children: React.ReactNode }> = ({ label, onStep, children }) => {
+  const timer = useRef<number | null>(null);
+  const step = useRef(onStep);
+  step.current = onStep;
+  const stop = () => {
+    if (timer.current !== null) window.clearInterval(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => stop, []);
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl bg-white text-slate-800 ring-1 ring-slate-300 hover:bg-amber-50 active:bg-amber-100"
+      onPointerDown={() => {
+        step.current();
+        stop();
+        let n = 0;
+        timer.current = window.setInterval(() => {
+          n++;
+          if (n > 4) step.current();
+        }, 60);
+      }}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          step.current();
+        }
+      }}
+    >
+      {children}
+    </button>
+  );
+};
 
 /** Editor satu foto: pratinjau dengan garis bantu, geser & zoom (mouse, touchpad, layar sentuh). */
 const Editor: React.FC<{ job: Job; onChange: (p: Placement) => void }> = ({ job, onChange }) => {
@@ -289,8 +343,24 @@ const Editor: React.FC<{ job: Job; onChange: (p: Placement) => void }> = ({ job,
           {centered ? '✓ Sudah di tengah' : 'Belum di tengah'}
         </span>
       </div>
+      {/* Geser halus per langkah (1 px pratinjau); tahan tombol untuk bergeser terus. */}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-slate-600">Geser:</span>
+        {(
+          [
+            ['Ke kiri', ChevronLeft, -1, 0],
+            ['Ke kanan', ChevronRight, 1, 0],
+            ['Ke atas', ChevronUp, 0, -1],
+            ['Ke bawah', ChevronDown, 0, 1]
+          ] as const
+        ).map(([label, Icon, dx, dy]) => (
+          <HoldButton key={label} label={label} onStep={() => nudge(dx, dy)}>
+            <Icon className="h-5 w-5" />
+          </HoldButton>
+        ))}
+      </div>
       <p className="mt-2 text-xs text-slate-500">
-        Geser foto dengan mouse/jari. Zoom dengan scroll, cubit dua jari (touchpad/layar sentuh), atau tombol. Puncak kepala di garis
+        Geser foto dengan mouse/jari atau tombol panah (tahan untuk bergeser terus). Zoom dengan scroll, cubit dua jari (touchpad/layar sentuh), atau tombol. Puncak kepala di garis
         atas, dagu di garis bawah; garis tegak berubah hijau saat foto tepat di tengah.
       </p>
     </div>

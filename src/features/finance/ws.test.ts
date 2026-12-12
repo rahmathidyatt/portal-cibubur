@@ -35,7 +35,7 @@ test('nilai, tanggal, unit & nomor file', () => {
   assert.equal(bmNameOf('BUSINESS MANAGER ALBERT (STGS) GDHI'), 'ALBERT (STGS)');
   assert.equal(bmNameOf('INTERMEDIATE PRINCIPAL TEDDY (TDY) BRKG'), null);
   assert.equal(excelSerial('2026-08-06'), 46240);
-  assert.equal(wsFileName('GADING', 'AGUSTUS', 2026), '3A. Laporan WS GADING AGUSTUS 2026.xlsx');
+  assert.equal(wsFileName('GADING', 'NOVEMBER', 2026), 'Laporan Unit Gading November 2026.xlsx');
 });
 
 test('colspan dibentangkan supaya kolom tetap sejajar', () => {

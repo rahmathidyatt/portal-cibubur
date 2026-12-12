@@ -40,3 +40,17 @@ test('pesan kirim foto', () => {
   assert.match(msg, /^Selamat siang Bapak\/Ibu,/);
   assert.match(msg, /foto dokumentasi hasil pekerjaan \*Smart Messenger\* tanggal Rabu, 18 November 2026/);
 });
+
+test('pengirim BC menentukan tanda tangan & nomor WA dinormalkan', async () => {
+  const { buildNotaMessage, buildPhotoMessage, normalizeWa } = await import('./notaMessages');
+  const meta = { tglRequest: '2026-12-01', namaAgent: 'BUDI', kantor: 'HUB CIBUBUR', pembayaran: 'Cash', rekening: '', estimasiTanggal: '2026-12-02' };
+  const jobs = [{ alamat: 'Jl. Contoh 1', tugas: 'Pasang banner', keterangan: '' }];
+  const result = { distanceKm: 10, rawBbmFee: 10000, bbmFee: 10000, jobCount: 1, serviceFee: 5000, total: 15000, minimumApplied: false, minimumNote: '' };
+  assert.match(buildNotaMessage(meta, jobs, result as never, 600, 'Operasional'), /Operasional Brighton HUB Cibubur$/);
+  assert.match(buildNotaMessage(meta, jobs, result as never, 600), /Messenger Brighton HUB Cibubur$/);
+  assert.match(buildPhotoMessage(meta, jobs, 600, 'Operasional'), /Operasional Brighton HUB Cibubur$/);
+  assert.equal(normalizeWa('0812-3456-7890'), '6281234567890');
+  assert.equal(normalizeWa('+62 812 3456 7890'), '6281234567890');
+  assert.equal(normalizeWa('812345678'), '62812345678');
+  assert.equal(normalizeWa('12'), null);
+});
