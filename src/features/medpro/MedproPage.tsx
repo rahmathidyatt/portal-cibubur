@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, BadgeCheck, CalendarClock, ChevronDown, FileSpreadsheet, MessageCircle, Plus, Undo2, X } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, CalendarClock, ChevronDown, FileSpreadsheet, MessageCircle, MessagesSquare, Plus, Undo2, X } from 'lucide-react';
+import { openBrightonChat } from '../../utils/brightonChat';
 import { useAdmin } from '../../hooks/useAdmin';
 import { useToast } from '../../hooks/useToast';
 import { ConfirmCancelButton } from '../../components/ConfirmCancelButton';
@@ -364,6 +365,8 @@ const NotaLines: React.FC<{ nota: MedproNota; mismatch: string | null; onCategor
     // Tanpa nomor: WhatsApp membuka daftar kontak untuk memilih agen.
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   };
+  const notifyBrightonChat = (it: NotaLine) =>
+    void openBrightonChat(arrivalMessage(it, greetingForMinutes(minutesNowInJakarta())));
   return (
     <div>
       {mismatch && (
@@ -421,6 +424,14 @@ const NotaLines: React.FC<{ nota: MedproNota; mismatch: string | null; onCategor
                   className="inline-flex items-center gap-1 rounded-md bg-green-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-green-700 cursor-pointer whitespace-nowrap"
                 >
                   <MessageCircle className="h-3.5 w-3.5" /> Kabari agen
+                </button>
+                <button
+                  type="button"
+                  onClick={() => notifyBrightonChat(it)}
+                  title="Salin pesan & buka Brighton Chat"
+                  className="ml-1 inline-flex items-center gap-1 rounded-md bg-slate-950 px-2 py-1 text-[11px] font-bold text-white hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                >
+                  <MessagesSquare className="h-3.5 w-3.5" /> Brighton Chat
                 </button>
               </td>
             </tr>

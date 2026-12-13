@@ -1,6 +1,6 @@
 import type { AdminAuth } from '../../services/bookingStore';
 import { getSupabaseConfig, randomId, readLocal, supabaseFetch, writeLocal, type SupabaseConfig } from '../../services/supabaseClient';
-import { FLOORTIME_BC, floortimeFirstAt, nextOccurrence, trainingSchedules, type BcDraft, type BcSchedule, type BcStatus, type BcTarget } from './bc';
+import { DAILY_BCS, dailyFirstAt, nextOccurrence, trainingSchedules, type BcDraft, type BcSchedule, type BcStatus, type BcTarget } from './bc';
 
 export interface BcStore {
   list(auth: AdminAuth): Promise<BcSchedule[]>;
@@ -11,7 +11,8 @@ export interface BcStore {
   /** Buat BC training otomatis untuk batch (yang sudah ada tidak diubah). */
   syncTraining(batchStart: string, auth: AdminAuth): Promise<void>;
   /** Buat BC grup harian "Pengingat Floor Time" bila belum ada (yang sudah ada tidak diubah). */
-  syncFloortime(auth: AdminAuth): Promise<void>;
+  /** Pastikan pengingat harian (floor time & ulang tahun) ada di jadwal. */
+  syncDaily(auth: AdminAuth): Promise<void>;
   listTargets(auth: AdminAuth): Promise<BcTarget[]>;
   addTarget(t: Omit<BcTarget, 'id'>, auth: AdminAuth): Promise<void>;
   removeTarget(id: string, auth: AdminAuth): Promise<void>;
@@ -79,25 +80,24 @@ function createLocalStore(): BcStore {
         );
       if (add.length) save([...list, ...add]);
     },
-    async syncFloortime(auth) {
+    async syncDaily(auth) {
       requireAdmin(auth);
       const list = all();
-      if (list.some((s) => s.sourceKey === FLOORTIME_BC.sourceKey)) return;
-      save([
-        ...list,
-        {
+      const add = DAILY_BCS.filter((d) => !list.some((s) => s.sourceKey === d.sourceKey)).map(
+        (d): BcSchedule => ({
           id: randomId(),
-          title: FLOORTIME_BC.title,
+          title: d.title,
           message: '',
-          kind: FLOORTIME_BC.kind,
+          kind: d.kind,
           targetId: null,
-          nextAt: floortimeFirstAt(new Date()),
+          nextAt: dailyFirstAt(new Date()),
           repeat: 'daily',
           status: 'active',
-          sourceKey: FLOORTIME_BC.sourceKey,
+          sourceKey: d.sourceKey,
           lastSentAt: null
-        }
-      ]);
+        })
+      );
+      if (add.length) save([...list, ...add]);
     },
     async listTargets(auth) {
       requireAdmin(auth);
@@ -205,20 +205,14 @@ function createSupabaseStore(config: SupabaseConfig): BcStore {
         body: JSON.stringify(rows)
       });
     },
-    async syncFloortime(auth) {
+    async syncDaily(auth) {
       requireAdmin(auth);
       await call('rest/v1/bc_schedules?on_conflict=source_key', auth, {
         method: 'POST',
         headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-        body: JSON.stringify([
-          {
-            title: FLOORTIME_BC.title,
-            kind: FLOORTIME_BC.kind,
-            next_at: floortimeFirstAt(new Date()),
-            repeat: 'daily',
-            source_key: FLOORTIME_BC.sourceKey
-          }
-        ])
+        body: JSON.stringify(
+          DAILY_BCS.map((d) => ({ title: d.title, kind: d.kind, next_at: dailyFirstAt(new Date()), repeat: 'daily', source_key: d.sourceKey }))
+        )
       });
     },
     async listTargets(auth) {

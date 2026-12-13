@@ -61,3 +61,12 @@ test('BC floor time harian: jadwal 07.30 WIB berikutnya & isi pesan', () => {
   assert.equal(buildFloortimeBc(data, '2026-12-12', 'Selamat pagi'), '');
   assert.equal(buildFloortimeBc(null, '2026-12-11', 'Selamat pagi'), '');
 });
+
+test('pengingat harian: floor time & ulang tahun pukul 07.30 WIB', async () => {
+  const { DAILY_BCS, dailyFirstAt } = await import('./bc');
+  assert.deepEqual(
+    DAILY_BCS.map((d) => d.kind),
+    ['floortime-group', 'birthday-group']
+  );
+  assert.equal(dailyFirstAt(new Date('2026-12-10T23:00:00Z')), '2026-12-11T00:30:00.000Z');
+});

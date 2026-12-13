@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, Inbox, Loader2, MapPinned, Plus, Send, Share2, Trash2 } from 'lucide-react';
+import { Download, Inbox, Loader2, MapPinned, MessagesSquare, Plus, Send, Share2, Trash2 } from 'lucide-react';
+import { openBrightonChat } from '../../utils/brightonChat';
 import { useAdmin } from '../../hooks/useAdmin';
 import { useMyRole } from '../kantor/role';
 import { saveNota, useNotas, type NotaDraft, type SavedNota } from './notaStore';
@@ -116,6 +117,33 @@ export const NotaMessengerPage: React.FC = () => {
    * Kirim nota (gambar PNG) + BC nota ke WhatsApp. HP: menu bagikan (pilih WhatsApp lalu kontak agen).
    * Komputer: gambar diunduh & WhatsApp Web terbuka berisi teks BC. Teks BC juga disalin sebagai cadangan.
    */
+  /** Brighton Chat: gambar nota diunduh & teks BC disalin, lalu Brighton Chat dibuka (belum ada API kirim otomatis). */
+  const sendBrightonChat = async () => {
+    setSending(true);
+    setSendNote(null);
+    setError(null);
+    try {
+      const text = buildNotaMessage(meta, jobs, result, minutesNowInJakarta(), sender);
+      const png = await canvasToPng(await renderNotaCanvas(meta, jobs, result, config));
+      downloadBytes(png, `nota_smart_messenger_${fileSuffix}.png`, 'image/png');
+      const copied = await openBrightonChat(text);
+      setSendNote(
+        copied
+          ? 'Brighton Chat terbuka, teks BC tersalin & gambar nota diunduh. Buka chat agen, tempel teks, lampirkan gambar, lalu kirim.'
+          : 'Brighton Chat terbuka & gambar nota diunduh. Salin teks BC di bawah, lalu kirim bersama gambar.'
+      );
+      try {
+        await persist('terkirim');
+      } catch {
+        setError('Nota dibuka di Brighton Chat, tetapi catatan pengirimannya gagal disimpan.');
+      }
+    } catch (e) {
+      setError((e as Error).message || 'Gagal menyiapkan nota.');
+    } finally {
+      setSending(false);
+    }
+  };
+
   const sendWhatsApp = async () => {
     setSending(true);
     setSendNote(null);
@@ -481,6 +509,15 @@ export const NotaMessengerPage: React.FC = () => {
                   >
                     {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                     Kirim ke WhatsApp
+                  </button>
+                  <button
+                    type="button"
+                    disabled={sending}
+                    onClick={() => void sendBrightonChat()}
+                    className={`${btn} border-slate-950 bg-slate-950 text-white disabled:opacity-60`}
+                  >
+                    <MessagesSquare className="w-4 h-4" />
+                    Brighton Chat
                   </button>
                   <button type="button" onClick={() => void download('pdf')} className={`${btn} border-amber-400 bg-amber-400 text-slate-950`}>
                     <Download className="w-4 h-4" />

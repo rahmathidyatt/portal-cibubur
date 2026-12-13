@@ -1,7 +1,7 @@
 /** BC terjadwal: logika murni (jadwal berulang, tautan WhatsApp, BC training otomatis). */
 
 export type BcRepeat = 'none' | 'daily' | 'weekly' | 'monthly';
-export type BcKind = 'manual' | 'training-reminder' | 'training-group' | 'floortime-group';
+export type BcKind = 'manual' | 'training-reminder' | 'training-group' | 'floortime-group' | 'birthday-group';
 export type BcStatus = 'active' | 'done' | 'cancelled';
 
 export interface BcTarget {
@@ -136,12 +136,20 @@ export function sortSchedules(list: BcSchedule[]): BcSchedule[] {
 /** BC grup harian "Pengingat Floor Time hari ini" (dibuat sekali, berulang setiap hari). */
 export const FLOORTIME_BC = { sourceKey: 'floortime:daily', kind: 'floortime-group' as BcKind, title: 'Pengingat Floor Time hari ini' };
 
-/** Jadwal pertama: jam 07.30 WIB berikutnya. */
-export function floortimeFirstAt(now: Date): string {
+/** BC grup harian "Ulang tahun hari ini": kartu foto + caption untuk agen yang berulang tahun. */
+export const BIRTHDAY_BC = { sourceKey: 'birthday:daily', kind: 'birthday-group' as BcKind, title: 'Ulang tahun hari ini' };
+
+/** Pengingat harian otomatis (dibuat sekali, berulang setiap hari pukul 07.30 WIB). */
+export const DAILY_BCS = [FLOORTIME_BC, BIRTHDAY_BC];
+
+/** Jadwal pertama: jam tertentu (WIB) berikutnya, bawaan 07.30. */
+export function dailyFirstAt(now: Date, time = '07:30'): string {
   const { date } = wibParts(now.toISOString());
-  const today = wibIso(date, '07:30');
+  const today = wibIso(date, time);
   if (new Date(today) > now) return today;
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + 1);
-  return wibIso(d.toISOString().slice(0, 10), '07:30');
+  return wibIso(d.toISOString().slice(0, 10), time);
 }
+
+export const floortimeFirstAt = (now: Date): string => dailyFirstAt(now);

@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bell, BellRing, CalendarClock, Check, Copy, Pencil, Plus, Send, Users, X } from 'lucide-react';
+import { Bell, BellRing, CalendarClock, Cake, Check, Copy, MessagesSquare, Pencil, Plus, Send, Users, X } from 'lucide-react';
+import { getBirthdayStore } from '../../services/birthdayStore';
+import { openBrightonChat } from '../../utils/brightonChat';
+import { BirthdayBcDialog } from '../birthdays/BirthdayBcDialog';
+import { birthdaysOn, type AgentBirthday } from '../birthdays/birthdays';
 import { useAdmin } from '../../hooks/useAdmin';
 import { useToast } from '../../hooks/useToast';
 import { ConfirmCancelButton } from '../../components/ConfirmCancelButton';
@@ -39,14 +43,25 @@ const KIND_LABEL: Record<BcSchedule['kind'], string> = {
   manual: '',
   'training-reminder': 'Otomatis · Training',
   'training-group': 'Otomatis · Training',
-  'floortime-group': 'Otomatis · Floor Time'
+  'floortime-group': 'Otomatis · Floor Time',
+  'birthday-group': 'Otomatis · Ulang tahun'
 };
 
 const jakartaHour = () => Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', hour12: false }));
 
 /** Isi pesan: BC training dibuat dari data training terbaru, BC biasa dari isian admin. */
-function messageOf(s: BcSchedule, agents: TrainingAgent[] | null, batch: TrainingBatch | null, floor: ScheduleData | null): string {
+function messageOf(
+  s: BcSchedule,
+  agents: TrainingAgent[] | null,
+  batch: TrainingBatch | null,
+  floor: ScheduleData | null,
+  birthdays: AgentBirthday[] = []
+): string {
   if (s.kind === 'manual') return s.message;
+  if (s.kind === 'birthday-group') {
+    const today = birthdaysOn(birthdays, todayInJakarta());
+    return today.length ? `Ulang tahun hari ini:\n${today.map((b, i) => `${i + 1}. ${b.name}`).join('\n')}` : '';
+  }
   if (s.kind === 'floortime-group') return buildFloortimeBc(floor, todayInJakarta(), greetingForHour(jakartaHour()));
   if (!agents) return '';
   const greeting = greetingForHour(jakartaHour());
@@ -86,7 +101,10 @@ export const BcSchedulePage: React.FC = () => {
   const [editing, setEditing] = useState<BcSchedule | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  /** Aplikasi yang sudah dibuka untuk BC jatuh tempo: WhatsApp atau Brighton Chat. */
+  const [opened, setOpened] = useState<Record<string, 'wa' | 'bchat' | false>>({});
+  const [birthdays, setBirthdays] = useState<AgentBirthday[]>([]);
+  const [bdayAgent, setBdayAgent] = useState<AgentBirthday | null>(null);
   const [push, setPush] = useState<PushState | null>(null);
 
   const load = useCallback(async () => {
@@ -96,7 +114,8 @@ export const BcSchedulePage: React.FC = () => {
       setBatch(b);
       setAgents(a);
       if (b?.start) await store.syncTraining(b.start, auth).catch(() => undefined);
-      await store.syncFloortime(auth).catch(() => undefined);
+      await store.syncDaily(auth).catch(() => undefined);
+      setBirthdays(await getBirthdayStore().list().catch(() => []));
       const [y, m] = todayInJakarta().split('-').map(Number);
       setFloor((await getScheduleStore().getSchedule(y, m).catch(() => null))?.data ?? null);
       const [l, t] = await Promise.all([store.list(auth), store.listTargets(auth)]);
@@ -170,22 +189,31 @@ export const BcSchedulePage: React.FC = () => {
     }
   };
 
-  const send = async (s: BcSchedule) => {
-    const text = messageOf(s, agents, batch, floor);
+  const send = async (s: BcSchedule, app: 'wa' | 'bchat') => {
+    const text = messageOf(s, agents, batch, floor, birthdays);
     if (!text.trim()) {
       if (s.kind === 'floortime-group') {
         await markSent(s);
         return toast('Hari ini tidak ada floor time; pengingat dijadwalkan ke hari berikutnya.');
       }
+      if (s.kind === 'birthday-group') {
+        await markSent(s);
+        return toast('Hari ini tidak ada yang berulang tahun; pengingat dijadwalkan ke hari berikutnya.');
+      }
       return toast('Isi BC kosong (tidak ada data training yang perlu diingatkan).', 'error');
     }
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      /* tidak masalah: teks juga ikut di tautan WhatsApp */
+    if (app === 'bchat') {
+      const copied = await openBrightonChat(text);
+      if (!copied) toast('Isi BC gagal disalin otomatis. Salin dari "Lihat isi BC".', 'error');
+    } else {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        /* tidak masalah: teks juga ikut di tautan WhatsApp */
+      }
+      window.open(waSendLink(text, targetOf(s)?.phone), '_blank', 'noopener');
     }
-    window.open(waSendLink(text, targetOf(s)?.phone), '_blank', 'noopener');
-    setOpened((o) => ({ ...o, [s.id]: true }));
+    setOpened((o) => ({ ...o, [s.id]: app }));
   };
 
   const markSent = async (s: BcSchedule) => {
@@ -201,7 +229,7 @@ export const BcSchedulePage: React.FC = () => {
 
   const copy = async (s: BcSchedule) => {
     try {
-      await navigator.clipboard.writeText(messageOf(s, agents, batch, floor));
+      await navigator.clipboard.writeText(messageOf(s, agents, batch, floor, birthdays));
       toast('Isi BC disalin.');
     } catch {
       toast('Tidak bisa menyalin di browser ini.', 'error');
@@ -220,7 +248,7 @@ export const BcSchedulePage: React.FC = () => {
 
   const scheduleCard = (s: BcSchedule, isDueNow: boolean) => {
     const target = targetOf(s);
-    const text = messageOf(s, agents, batch, floor);
+    const text = messageOf(s, agents, batch, floor, birthdays);
     return (
       <li key={s.id} className={`rounded-2xl p-4 ring-1 ${isDueNow ? 'bg-amber-50 ring-amber-300' : 'bg-white ring-slate-200'}`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -243,10 +271,19 @@ export const BcSchedulePage: React.FC = () => {
                 <button type="button" onClick={() => void markSent(s)} className={primaryBtn}>
                   <Check className="h-4 w-4" /> Sudah terkirim
                 </button>
-              ) : (
-                <button type="button" onClick={() => void send(s)} className={primaryBtn}>
-                  <Send className="h-4 w-4" /> Kirim
+              ) : s.kind === 'birthday-group' && text ? (
+                <button type="button" onClick={() => setOpened((o) => ({ ...o, [s.id]: 'wa' }))} className={primaryBtn}>
+                  <Cake className="h-4 w-4" /> Kirim kartu
                 </button>
+              ) : (
+                <>
+                  <button type="button" onClick={() => void send(s, 'wa')} className={primaryBtn}>
+                    <Send className="h-4 w-4" /> WhatsApp
+                  </button>
+                  <button type="button" onClick={() => void send(s, 'bchat')} className={`${primaryBtn} !bg-slate-950 !text-white hover:!bg-slate-800`}>
+                    <MessagesSquare className="h-4 w-4" /> Brighton Chat
+                  </button>
+                </>
               )
             ) : null}
             <button type="button" onClick={() => void copy(s)} className={ghostBtn} aria-label="Salin isi BC">
@@ -266,10 +303,35 @@ export const BcSchedulePage: React.FC = () => {
             />
           </div>
         </div>
-        {opened[s.id] && isDueNow && (
+        {opened[s.id] && isDueNow && s.kind === 'birthday-group' && (
+          <div className="mt-2 rounded-xl bg-white p-3 ring-1 ring-amber-200">
+            <p className="text-xs text-amber-800">
+              Buka kartu tiap agen, kirim lewat WhatsApp atau Brighton Chat, lalu tekan <b>Sudah terkirim</b>.
+            </p>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {birthdaysOn(birthdays, todayInJakarta()).map((b) => (
+                <li key={b.code}>
+                  <button type="button" onClick={() => setBdayAgent(b)} className={ghostBtn}>
+                    <Cake className="h-4 w-4" /> {b.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {opened[s.id] && isDueNow && s.kind !== 'birthday-group' && (
           <p className="mt-2 text-xs text-amber-800">
-            WhatsApp sudah dibuka & isi BC disalin. {target?.phone ? '' : `Pilih grup ${target ? `"${target.name}"` : 'tujuan'}, kirim, lalu `}
-            tekan <b>Sudah terkirim</b>.
+            {opened[s.id] === 'bchat' ? (
+              <>
+                Brighton Chat sudah dibuka & isi BC disalin. Buka percakapan {target ? `"${target.name}"` : 'tujuan'} atau buat Pesan Siaran,
+                tempel (paste), kirim, lalu tekan <b>Sudah terkirim</b>.
+              </>
+            ) : (
+              <>
+                WhatsApp sudah dibuka & isi BC disalin. {target?.phone ? '' : `Pilih grup ${target ? `"${target.name}"` : 'tujuan'}, kirim, lalu `}
+                tekan <b>Sudah terkirim</b>.
+              </>
+            )}
           </p>
         )}
         <details className="mt-2 group">
@@ -280,6 +342,8 @@ export const BcSchedulePage: React.FC = () => {
                 ? ''
                 : s.kind === 'floortime-group'
                   ? 'Hari ini tidak ada floor time (libur atau jadwal belum terbit).'
+                  : s.kind === 'birthday-group'
+                    ? 'Hari ini tidak ada agen yang berulang tahun.'
                   : 'Belum ada data training yang perlu diingatkan.')}
           </pre>
         </details>
@@ -295,8 +359,8 @@ export const BcSchedulePage: React.FC = () => {
           <div>
             <h1 className="text-2xl font-bold text-slate-950">BC Terjadwal</h1>
             <p className="mt-1 text-sm text-slate-600">
-              Siapkan BC lebih awal. Saat waktunya tiba, Anda diberi tahu lalu tinggal tekan Kirim — WhatsApp terbuka dengan isi
-              BC yang sudah terisi.
+              Siapkan BC lebih awal. Saat waktunya tiba, Anda diberi tahu lalu tinggal pilih WhatsApp atau Brighton Chat — isi BC
+              sudah terisi atau tersalin.
             </p>
           </div>
           <button type="button" onClick={openNew} className={primaryBtn}>
@@ -400,6 +464,8 @@ export const BcSchedulePage: React.FC = () => {
                 <p className="rounded-lg bg-stone-50 px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200">
                   {editing.kind === 'floortime-group'
                     ? 'Isi BC ini dibuat otomatis dari jadwal Floor Time hari itu saat dikirim. Pilih tujuan grup & jamnya.'
+                    : editing.kind === 'birthday-group'
+                      ? 'Kartu & caption ulang tahun dibuat otomatis untuk agen yang berulang tahun hari itu. Pilih tujuan grup & jamnya.'
                     : 'Isi BC ini dibuat otomatis dari data training terbaru saat dikirim.'}
                 </p>
               ) : (
@@ -466,6 +532,7 @@ export const BcSchedulePage: React.FC = () => {
           </div>
         </div>
       )}
+      {bdayAgent && <BirthdayBcDialog agent={bdayAgent} onClose={() => setBdayAgent(null)} />}
     </section>
   );
 };

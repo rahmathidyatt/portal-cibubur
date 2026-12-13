@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Copy, Download, Loader2, Send, X } from 'lucide-react';
+import { Copy, Download, Loader2, MessagesSquare, Send, X } from 'lucide-react';
+import { openBrightonChat } from '../../utils/brightonChat';
 import { useAdmin } from '../../hooks/useAdmin';
 import { getBirthdayPhotoStore } from '../../services/birthdayPhotoStore';
 import { getBirthdayWish } from '../../services/settingsStore';
@@ -105,6 +106,18 @@ export const BirthdayBcDialog: React.FC<{ agent: AgentBirthday; onClose: () => v
     }
   };
 
+  /** Brighton Chat: gambar diunduh & caption disalin, lalu Brighton Chat dibuka untuk ditempel di grup. */
+  const toBrightonChat = async () => {
+    if (!card) return;
+    downloadCard();
+    const copied = await openBrightonChat(caption);
+    setNote(
+      copied
+        ? 'Gambar diunduh & caption tersalin. Di Brighton Chat, buka grup tujuan, lampirkan gambar, tempel caption, lalu kirim.'
+        : 'Gambar diunduh. Salin caption di atas, lalu kirim bersama gambar di Brighton Chat.'
+    );
+  };
+
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" onClick={onClose}>
       <div
@@ -143,6 +156,9 @@ export const BirthdayBcDialog: React.FC<{ agent: AgentBirthday; onClose: () => v
               <button type="button" onClick={() => void share()} className={`${btn} bg-emerald-600 text-white hover:bg-emerald-700`}>
                 <Send className="h-4 w-4" /> Bagikan ke WhatsApp
               </button>
+              <button type="button" onClick={() => void toBrightonChat()} className={`${btn} bg-slate-950 text-white hover:bg-slate-800`}>
+                <MessagesSquare className="h-4 w-4" /> Brighton Chat
+              </button>
               <button type="button" onClick={downloadCard} className={`${btn} bg-white text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50`}>
                 <Download className="h-4 w-4" /> Unduh gambar
               </button>
@@ -156,7 +172,7 @@ export const BirthdayBcDialog: React.FC<{ agent: AgentBirthday; onClose: () => v
             </div>
             {note && <p className="mt-3 text-sm text-emerald-700">{note}</p>}
             <p className="mt-2 text-xs text-slate-500">
-              Tag (@) dipilih langsung di WhatsApp supaya yang berulang tahun mendapat notifikasi.
+              Tag (@) dipilih langsung di WhatsApp atau Brighton Chat supaya yang berulang tahun mendapat notifikasi.
             </p>
           </>
         )}
