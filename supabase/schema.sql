@@ -1364,3 +1364,83 @@ drop policy if exists "admin insert messenger notas" on public.messenger_notas;
 create policy "admin insert messenger notas" on public.messenger_notas for insert to authenticated with check (public.is_portal_admin());
 drop policy if exists "admin update messenger notas" on public.messenger_notas;
 create policy "admin update messenger notas" on public.messenger_notas for update to authenticated using (public.is_portal_admin()) with check (public.is_portal_admin());
+-- ===================================================================
+-- Audit keamanan (Des 2026)
+-- ===================================================================
+
+-- [1] Batas pemakaian AI publik (Tanya Epigram & terjemahan). Hanya dipanggil edge function (service role).
+create table if not exists public.ai_rate_hits (
+  id      bigint generated always as identity primary key,
+  bucket  text not null check (char_length(bucket) <= 100),
+  hit_at  timestamptz not null default now()
+);
+create index if not exists ai_rate_hits_bucket_idx on public.ai_rate_hits (bucket, hit_at desc);
+create index if not exists ai_rate_hits_at_idx on public.ai_rate_hits (hit_at);
+alter table public.ai_rate_hits enable row level security;
+revoke all on public.ai_rate_hits from anon, authenticated;
+
+-- true = boleh; false = melewati batas per menit / per hari (per pengunjung) atau batas harian seluruh portal.
+create or replace function public.ai_rate_allow(p_mode text, p_client text, p_per_minute int, p_per_day int, p_global_day int)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_bucket text := left(p_mode, 20) || ':' || left(p_client, 64);
+begin
+  -- Catatan lebih dari 2 hari tidak dipakai lagi (dibersihkan sedikit demi sedikit).
+  delete from public.ai_rate_hits where id in (
+    select id from public.ai_rate_hits where hit_at < now() - interval '2 days' limit 200
+  );
+  if (select count(*) from public.ai_rate_hits where bucket = v_bucket and hit_at > now() - interval '1 minute') >= p_per_minute
+     or (select count(*) from public.ai_rate_hits where bucket = v_bucket and hit_at > now() - interval '1 day') >= p_per_day
+     or (select count(*) from public.ai_rate_hits where bucket like left(p_mode, 20) || ':%' and hit_at > now() - interval '1 day') >= p_global_day then
+    return false;
+  end if;
+  insert into public.ai_rate_hits (bucket) values (v_bucket);
+  return true;
+end;
+$$;
+revoke all on function public.ai_rate_allow(text, text, int, int, int) from public, anon, authenticated;
+grant execute on function public.ai_rate_allow(text, text, int, int, int) to service_role;
+
+-- [3] Pesan ruang: hanya slot resmi, maksimal 60 hari ke depan, maksimal 3 pesanan per nama per hari.
+create or replace function public.create_room_booking(p_room_id text, p_date date, p_slot_time text, p_booked_by text, p_agenda text)
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_row public.room_bookings;
+  v_today date := (now() at time zone 'Asia/Jakarta')::date;
+begin
+  if p_date < v_today then
+    raise exception 'Tanggal sudah lewat';
+  end if;
+  if p_date > v_today + 60 then
+    raise exception 'Pemesanan maksimal 60 hari ke depan';
+  end if;
+  if p_slot_time not in ('08:00 - 10:00', '10:00 - 12:00', '13:00 - 15:00', '15:00 - 17:00') then
+    raise exception 'Slot waktu tidak dikenal';
+  end if;
+  if (select count(*) from public.room_bookings
+      where booking_date = p_date and lower(trim(booked_by)) = lower(trim(p_booked_by))) >= 3 then
+    raise exception 'Maksimal 3 pesanan per nama per hari';
+  end if;
+  insert into public.room_bookings (room_id, booking_date, slot_time, booked_by, agenda)
+  values (p_room_id, p_date, p_slot_time, trim(p_booked_by), trim(p_agenda))
+  returning * into v_row;
+  return json_build_object('id', v_row.id, 'cancel_token', v_row.cancel_token);
+end;
+$$;
+
+-- [5] Kunci search_path fungsi trigger kehadiran admin (isi fungsi tidak berubah).
+alter function public.admin_presence_touch() set search_path = public;
+
+-- [6] bc-notify hanya boleh dipicu penjadwal: token acak di private_settings, dikirim pg_cron lewat header
+-- 'x-cron-token' (lihat perintah cron "bc-notify": nilai diambil dari private_settings saat dijalankan).
+insert into public.private_settings (key, value)
+values ('cron_token', replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''))
+on conflict (key) do nothing;

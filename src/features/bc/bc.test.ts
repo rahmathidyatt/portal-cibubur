@@ -38,12 +38,12 @@ test('validasi & BC training otomatis', () => {
   assert.equal(t[1].sourceKey, 'training:2026-11-23:group');
 });
 
-import { floortimeFirstAt, FLOORTIME_BC } from './bc';
+import { dailyFirstAt, FLOORTIME_BC } from './bc';
 import { buildFloortimeBc } from '../floortime/floortimeBc';
 
 test('BC floor time harian: jadwal 07.30 WIB berikutnya & isi pesan', () => {
-  assert.equal(floortimeFirstAt(new Date('2026-12-10T23:00:00Z')), '2026-12-11T00:30:00.000Z');
-  assert.equal(floortimeFirstAt(new Date('2026-12-11T01:00:00Z')), '2026-12-12T00:30:00.000Z');
+  assert.equal(dailyFirstAt(new Date('2026-12-10T23:00:00Z')), '2026-12-11T00:30:00.000Z');
+  assert.equal(dailyFirstAt(new Date('2026-12-11T01:00:00Z')), '2026-12-12T00:30:00.000Z');
   assert.equal(FLOORTIME_BC.kind, 'floortime-group');
   const data = {
     holidays: { '2026-12-25': 'Natal' },

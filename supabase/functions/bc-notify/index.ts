@@ -18,8 +18,21 @@ async function rest(path: string, init: RequestInit = {}): Promise<Response> {
   });
 }
 
-Deno.serve(async () => {
+/** Bandingkan token tanpa bocor waktu. */
+function same(a: string, b: string): boolean {
+  if (!a || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+Deno.serve(async (req) => {
   try {
+    // Hanya penjadwal (pg_cron) yang boleh memicu: token disimpan di private_settings (khusus service role).
+    const tokRes = await rest('private_settings?select=value&key=eq.cron_token');
+    const token = ((await tokRes.json()) as { value: string }[])[0]?.value ?? '';
+    if (!same(req.headers.get('x-cron-token') ?? '', token)) return Response.json({ error: 'forbidden' }, { status: 403 });
+
     const now = new Date().toISOString();
     const dueRes = await rest(
       `bc_schedules?select=id,title&status=eq.active&notified_at=is.null&next_at=lte.${encodeURIComponent(now)}&order=next_at.asc&limit=20`
@@ -29,7 +42,7 @@ Deno.serve(async () => {
 
     const keysRes = await rest('private_settings?select=key,value&key=in.(vapid_public,vapid_private)');
     const keys = Object.fromEntries(((await keysRes.json()) as { key: string; value: string }[]).map((r) => [r.key, r.value]));
-    webpush.setVapidDetails('https://portal-cibubur.netlify.app', keys.vapid_public, keys.vapid_private);
+    webpush.setVapidDetails('https://portal-cibubur.pages.dev', keys.vapid_public, keys.vapid_private);
 
     const subsRes = await rest('push_subscriptions?select=endpoint,p256dh,auth');
     const subs = (await subsRes.json()) as { endpoint: string; p256dh: string; auth: string }[];

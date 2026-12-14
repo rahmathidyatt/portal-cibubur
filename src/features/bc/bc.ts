@@ -151,5 +151,3 @@ export function dailyFirstAt(now: Date, time = '07:30'): string {
   d.setUTCDate(d.getUTCDate() + 1);
   return wibIso(d.toISOString().slice(0, 10), time);
 }
-
-export const floortimeFirstAt = (now: Date): string => dailyFirstAt(now);

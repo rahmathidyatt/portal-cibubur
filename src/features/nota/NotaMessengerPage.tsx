@@ -124,9 +124,10 @@ export const NotaMessengerPage: React.FC = () => {
     setError(null);
     try {
       const text = buildNotaMessage(meta, jobs, result, minutesNowInJakarta(), sender);
+      // Tab dibuka langsung (masih dalam klik) agar tidak diblokir sebagai pop-up; gambar disiapkan sesudahnya.
+      const copied = await openBrightonChat(text);
       const png = await canvasToPng(await renderNotaCanvas(meta, jobs, result, config));
       downloadBytes(png, `nota_smart_messenger_${fileSuffix}.png`, 'image/png');
-      const copied = await openBrightonChat(text);
       setSendNote(
         copied
           ? 'Brighton Chat terbuka, teks BC tersalin & gambar nota diunduh. Buka chat agen, tempel teks, lampirkan gambar, lalu kirim.'

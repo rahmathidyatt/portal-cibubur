@@ -173,6 +173,36 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/* ---------------------------------------------------------- batas pakai */
+
+/** Batas pemakaian mode publik (tanpa login), per pengunjung (IP di-hash) dan untuk seluruh portal per hari. */
+const LIMITS: Record<'chat' | 'translate', { perMinute: number; perDay: number; globalDay: number }> = {
+  chat: { perMinute: 6, perDay: 60, globalDay: 1500 },
+  translate: { perMinute: 30, perDay: 600, globalDay: 5000 }
+};
+
+/** true = boleh memanggil Gemini. Bila pengecekan gagal (gangguan database), permintaan tetap dilayani. */
+async function allowed(req: Request, mode: 'chat' | 'translate'): Promise<boolean> {
+  const ip = (req.headers.get('cf-connecting-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0] ?? '').trim() || 'unknown';
+  const l = LIMITS[mode];
+  try {
+    const res = await rest('rpc/ai_rate_allow', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_mode: mode,
+        p_client: (await sha256(`portal-cibubur:${ip}`)).slice(0, 32),
+        p_per_minute: l.perMinute,
+        p_per_day: l.perDay,
+        p_global_day: l.globalDay
+      })
+    });
+    if (!res.ok) return true;
+    return (await res.json()) !== false;
+  } catch {
+    return true;
+  }
+}
+
 /* ---------------------------------------------------------------- chat */
 
 const CHAT_SYSTEM = (lang: 'id' | 'en') => `Kamu adalah Epigram, asisten chat di portal Brighton HUB Cibubur — kantor Brighton Real Estate di Centrum Cibubur. Penanya umumnya agen properti Brighton.
@@ -188,11 +218,16 @@ Aturan:
 
 Keluarkan JSON: {"answer": "<jawaban>"}`;
 
-async function handleChat(body: Record<string, unknown>, log: CallLog): Promise<Response> {
+async function handleChat(req: Request, body: Record<string, unknown>, log: CallLog): Promise<Response> {
   const question = String(body.question ?? '').trim().slice(0, 300);
-  const context = String(body.context ?? '').slice(0, 40000);
+  const rawContext = String(body.context ?? '');
+  const context = rawContext.slice(0, 40000);
   const lang = body.lang === 'en' ? 'en' : 'id';
   if (!question) return json({ error: 'empty' }, 400);
+  if (!(await allowed(req, 'chat'))) return json({ error: 'busy' }, 429);
+  // Konteks dikirim dari browser sehingga bisa dipalsukan: jawaban hanya dicatat untuk tinjauan FAQ
+  // bila konteksnya berbentuk data portal yang wajar (diawali blok Kantor dan tidak terpotong).
+  const recordable = rawContext.length <= 40000 && rawContext.startsWith('## Kantor\n');
   const out = (await gemini(
     CHAT_MODEL,
     CHAT_SYSTEM(lang),
@@ -203,10 +238,12 @@ async function handleChat(body: Record<string, unknown>, log: CallLog): Promise<
   const answer = String(out?.answer ?? '').trim().slice(0, 1500);
   if (!answer) return json({ error: 'no_answer' }, 502);
   // Catat agar admin bisa meninjau & menjadikannya FAQ resmi.
-  await rest('rpc/record_minbur_ai_answer', {
-    method: 'POST',
-    body: JSON.stringify({ p_question: question.slice(0, 200), p_answer: answer })
-  }).catch(() => undefined);
+  if (recordable) {
+    await rest('rpc/record_minbur_ai_answer', {
+      method: 'POST',
+      body: JSON.stringify({ p_question: question.slice(0, 200), p_answer: answer })
+    }).catch(() => undefined);
+  }
   return json({ answer });
 }
 
@@ -219,7 +256,7 @@ const TRANSLATE_SYSTEM = `Terjemahkan setiap teks dari bahasa Indonesia ke bahas
 - Jumlah dan urutan hasil HARUS sama dengan input.
 Keluarkan JSON: {"t": ["<terjemahan 1>", "<terjemahan 2>", ...]}`;
 
-async function handleTranslate(body: Record<string, unknown>, log: CallLog): Promise<Response> {
+async function handleTranslate(req: Request, body: Record<string, unknown>, log: CallLog): Promise<Response> {
   const texts = (Array.isArray(body.texts) ? body.texts : []).slice(0, 80).map((t) => String(t ?? '').slice(0, 2000));
   if (texts.length === 0) return json({ texts: [] });
   const hashes = await Promise.all(texts.map((t) => sha256(t)));
@@ -235,6 +272,8 @@ async function handleTranslate(body: Record<string, unknown>, log: CallLog): Pro
   });
 
   const missingIdx = [...new Set(hashes.map((h, i) => (cached.has(h) ? -1 : hashes.indexOf(h))).filter((i) => i >= 0))];
+  // Batas pakai hanya dihitung saat Gemini benar-benar dipanggil (teks yang sudah ada di cache gratis).
+  if (missingIdx.length > 0 && !(await allowed(req, 'translate'))) return json({ texts: result });
   if (missingIdx.length > 0) {
     const out = (await gemini(
       TRANSLATE_MODEL,
@@ -466,9 +505,9 @@ Deno.serve(async (req) => {
     log.mode = String(body.mode ?? 'unknown').slice(0, 20);
     switch (body.mode) {
       case 'chat':
-        return await handleChat(body, log);
+        return await handleChat(req, body, log);
       case 'translate':
-        return await handleTranslate(body, log);
+        return await handleTranslate(req, body, log);
       case 'wish':
         return await handleWish(req, log);
       case 'nota':
