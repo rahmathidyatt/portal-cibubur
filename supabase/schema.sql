@@ -1774,3 +1774,15 @@ alter policy "admin delete jingle files" on storage.objects
   using (bucket_id = 'jingles' and public.is_portal_admin() and public.my_office() = 'cibubur');
 alter policy "admin read jingle files" on storage.objects
   using (bucket_id = 'jingles' and public.is_portal_admin() and public.my_office() = 'cibubur');
+
+-- Multi kantor tahap 2: kunci unik lama dilepas, diganti kunci per kantor (lihat indeks *_office_* di atas).
+alter table public.bc_schedules drop constraint if exists bc_schedules_source_key_key;
+alter table public.bc_targets drop constraint if exists bc_targets_name_key;
+alter table public.business_managers drop constraint if exists business_managers_code_key;
+alter table public.floortime_schedules drop constraint if exists floortime_schedules_year_month_key;
+alter table public.medpro_drops drop constraint if exists medpro_drops_nota_no_drop_date_key;
+alter table public.medpro_notas drop constraint if exists medpro_notas_invoice_key;
+alter table public.note_labels drop constraint if exists note_labels_name_key;
+alter table public.training_agents drop constraint if exists training_agents_name_key;
+-- Kunci utama per kantor (jalankan sekali; sudah diterapkan di proyek):
+--   training_batch (office, id), agent_birthdays (office, code), agent_birth_years (office, code), portal_settings (office, key)
