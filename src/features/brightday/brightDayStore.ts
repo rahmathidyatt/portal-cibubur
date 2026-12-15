@@ -1,3 +1,4 @@
+import { officeFilePath } from '../office/officeStore';
 import type { AdminAuth } from '../../services/bookingStore';
 import { getSupabaseConfig, readLocal, supabaseFetch, writeLocal, type SupabaseConfig } from '../../services/supabaseClient';
 import { RETENTION_MONTHS, addMonths, isExpired, type BrightDayPhoto, type BrightDayReport } from './brightDay';
@@ -120,7 +121,7 @@ function createSupabaseStore(config: SupabaseConfig): BrightDayStore {
           continue;
         }
         if (!p.dataUrl) continue;
-        const path = `${report.id}/${p.id}.jpg`;
+        const path = officeFilePath(`${report.id}/${p.id}.jpg`);
         await supabaseFetch(config, `storage/v1/object/${BUCKET}/${path}`, {
           method: 'POST',
           accessToken: auth.accessToken,

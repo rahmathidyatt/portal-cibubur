@@ -12,6 +12,9 @@ export interface StaffAccount {
   super_admin: boolean;
   me: boolean;
   role: StaffRole;
+  /** Kode kantor & nama kantor akun ini. */
+  office: string;
+  office_name: string;
 }
 
 /** Peran akun: staf = semua menu (operasional, finance); messenger = hanya menu Messenger. */
@@ -27,14 +30,26 @@ const ERRORS: Record<string, string> = {
   protected: 'Akun Anda sendiri dan akun super admin tidak bisa diubah dari sini.',
   not_found: 'Akun tidak ditemukan.',
   not_staff: 'Akun ini bukan admin portal.',
-  role: 'Peran tidak dikenal.'
+  role: 'Peran tidak dikenal.',
+  office: 'Kantor tidak dikenal.'
 };
 
 const LOCAL_KEY = 'portal-cibubur:demo-staff';
 
 /** Mode demo (tanpa Supabase): daftar staf tersimpan di perangkat. */
 function local(action: string, payload: Record<string, unknown>): unknown {
-  const me: StaffAccount = { id: 'demo-0', email: DEMO_ADMIN.email, created_at: null, last_sign_in_at: new Date().toISOString(), disabled: false, super_admin: true, me: true, role: 'staf' };
+  const me: StaffAccount = {
+    id: 'demo-0',
+    email: DEMO_ADMIN.email,
+    created_at: null,
+    last_sign_in_at: new Date().toISOString(),
+    disabled: false,
+    super_admin: true,
+    me: true,
+    role: 'staf',
+    office: 'cibubur',
+    office_name: 'Brighton HUB Cibubur'
+  };
   const others = readLocal<StaffAccount[]>(LOCAL_KEY, []);
   if (action === 'list') return { staff: [me, ...others] };
   if (action === 'create') {
@@ -50,7 +65,9 @@ function local(action: string, payload: Record<string, unknown>): unknown {
         disabled: false,
         super_admin: false,
         me: false,
-        role: payload.role === 'messenger' ? 'messenger' : 'staf'
+        role: payload.role === 'messenger' ? 'messenger' : 'staf',
+        office: 'cibubur',
+        office_name: 'Brighton HUB Cibubur'
       });
     writeLocal(LOCAL_KEY, others);
     return { ok: true };
@@ -82,8 +99,13 @@ export async function listStaff(auth: AdminAuth): Promise<StaffAccount[]> {
   return ((await call('list', {}, auth)) as { staff: StaffAccount[] }).staff;
 }
 
-export async function createStaff(email: string, password: string, auth: AdminAuth, role: StaffRole = 'staf'): Promise<void> {
-  await call('create', { email, password, role }, auth);
+export async function createStaff(email: string, password: string, auth: AdminAuth, role: StaffRole = 'staf', office = 'cibubur'): Promise<void> {
+  await call('create', { email, password, role, office }, auth);
+}
+
+/** Pindahkan akun staf ke kantor lain (data yang terlihat ikut kantor barunya). */
+export async function setStaffOffice(id: string, office: string, auth: AdminAuth): Promise<void> {
+  await call('set_office', { id, office }, auth);
 }
 
 export async function setStaffRole(id: string, role: StaffRole, auth: AdminAuth): Promise<void> {

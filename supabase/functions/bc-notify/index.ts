@@ -35,26 +35,28 @@ Deno.serve(async (req) => {
 
     const now = new Date().toISOString();
     const dueRes = await rest(
-      `bc_schedules?select=id,title&status=eq.active&notified_at=is.null&next_at=lte.${encodeURIComponent(now)}&order=next_at.asc&limit=20`
+      `bc_schedules?select=id,title,office&status=eq.active&notified_at=is.null&next_at=lte.${encodeURIComponent(now)}&order=next_at.asc&limit=20`
     );
-    const due = (await dueRes.json()) as { id: string; title: string }[];
+    const due = (await dueRes.json()) as { id: string; title: string; office: string }[];
     if (!Array.isArray(due) || due.length === 0) return Response.json({ sent: 0 });
 
     const keysRes = await rest('private_settings?select=key,value&key=in.(vapid_public,vapid_private)');
     const keys = Object.fromEntries(((await keysRes.json()) as { key: string; value: string }[]).map((r) => [r.key, r.value]));
     webpush.setVapidDetails('https://portal-cibubur.pages.dev', keys.vapid_public, keys.vapid_private);
 
-    const subsRes = await rest('push_subscriptions?select=endpoint,p256dh,auth');
-    const subs = (await subsRes.json()) as { endpoint: string; p256dh: string; auth: string }[];
+    const subsRes = await rest('push_subscriptions?select=endpoint,p256dh,auth,office');
+    const subs = (await subsRes.json()) as { endpoint: string; p256dh: string; auth: string; office: string }[];
 
-    const payload = JSON.stringify({
-      title: due.length === 1 ? 'BC siap dikirim' : `${due.length} BC siap dikirim`,
-      body: due.map((d) => d.title).join(' · ').slice(0, 180),
-      url: '/#staf-bc'
-    });
-
+    // Setiap HP hanya menerima BC milik kantor akunnya.
     let sent = 0;
     for (const s of subs) {
+      const mine = due.filter((d) => d.office === s.office);
+      if (mine.length === 0) continue;
+      const payload = JSON.stringify({
+        title: mine.length === 1 ? 'BC siap dikirim' : `${mine.length} BC siap dikirim`,
+        body: mine.map((d) => d.title).join(' · ').slice(0, 180),
+        url: '/#staf-bc'
+      });
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 3600 });
         sent++;

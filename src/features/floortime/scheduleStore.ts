@@ -208,7 +208,7 @@ function createSupabaseStore(config: SupabaseConfig): ScheduleStore {
     },
     async publish(data, requestDeadline, auth) {
       requireAdmin(auth);
-      await supabaseFetch(config, 'rest/v1/floortime_schedules?on_conflict=year,month', {
+      await supabaseFetch(config, 'rest/v1/floortime_schedules?on_conflict=office,year,month', {
         method: 'POST',
         accessToken: auth.accessToken,
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },

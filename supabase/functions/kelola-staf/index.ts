@@ -57,11 +57,28 @@ async function allUsers(): Promise<AuthUser[]> {
   return out;
 }
 
-/** Peran per email dari portal_admins (staf / messenger). */
-async function rolesOf(): Promise<Map<string, string>> {
-  const res = await service('/rest/v1/portal_admins?select=email,role');
+interface AdminRow {
+  role: string;
+  office: string;
+}
+
+/** Peran (staf / messenger) & kantor per email dari portal_admins. */
+async function rolesOf(): Promise<Map<string, AdminRow>> {
+  const res = await service('/rest/v1/portal_admins?select=email,role,office');
   if (!res.ok) throw new Error('portal_admins');
-  return new Map(((await res.json()) as { email: string; role: string | null }[]).map((r) => [r.email.toLowerCase(), r.role ?? 'staf']));
+  return new Map(
+    ((await res.json()) as { email: string; role: string | null; office: string | null }[]).map((r) => [
+      r.email.toLowerCase(),
+      { role: r.role ?? 'staf', office: r.office ?? 'cibubur' }
+    ])
+  );
+}
+
+/** Nama kantor per kode. */
+async function officeNames(): Promise<Map<string, string>> {
+  const res = await service('/rest/v1/offices?select=id,name');
+  if (!res.ok) throw new Error('offices');
+  return new Map(((await res.json()) as { id: string; name: string }[]).map((o) => [o.id, o.name]));
 }
 
 const validRole = (r: unknown): r is 'staf' | 'messenger' => r === 'staf' || r === 'messenger';
@@ -85,7 +102,7 @@ Deno.serve(async (req) => {
     const action = String(body.action ?? '');
 
     if (action === 'list') {
-      const [users, roles, supers] = await Promise.all([allUsers(), rolesOf(), emailsOf('portal_super_admins')]);
+      const [users, roles, supers, offices] = await Promise.all([allUsers(), rolesOf(), emailsOf('portal_super_admins'), officeNames()]);
       const admins = new Set(roles.keys());
       const staff = users
         .filter((u) => u.email && admins.has(u.email.toLowerCase()))
@@ -96,7 +113,9 @@ Deno.serve(async (req) => {
           last_sign_in_at: u.last_sign_in_at ?? null,
           disabled: !!u.banned_until && Date.parse(u.banned_until) > Date.now(),
           super_admin: supers.has(u.email!.toLowerCase()),
-          role: roles.get(u.email!.toLowerCase()) ?? 'staf',
+          role: roles.get(u.email!.toLowerCase())?.role ?? 'staf',
+          office: roles.get(u.email!.toLowerCase())?.office ?? 'cibubur',
+          office_name: offices.get(roles.get(u.email!.toLowerCase())?.office ?? 'cibubur') ?? 'Brighton HUB Cibubur',
           me: u.email!.toLowerCase() === me.email
         }))
         .sort((a, b) => a.email.localeCompare(b.email));
@@ -108,6 +127,8 @@ Deno.serve(async (req) => {
       if (!validPassword(body.password)) return json({ error: 'password' }, 400);
       const role = body.role === undefined ? 'staf' : body.role;
       if (!validRole(role)) return json({ error: 'role' }, 400);
+      const office = body.office === undefined ? 'cibubur' : String(body.office);
+      if (!(await officeNames()).has(office)) return json({ error: 'office' }, 400);
       const email = body.email.trim().toLowerCase();
       const users = await allUsers();
       const existing = users.find((u) => u.email?.toLowerCase() === email);
@@ -128,7 +149,7 @@ Deno.serve(async (req) => {
       const ins = await service('/rest/v1/portal_admins?on_conflict=email', {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify({ email, role })
+        body: JSON.stringify({ email, role, office })
       });
       if (!ins.ok) return json({ error: 'admin' }, 500);
       return json({ ok: true });
@@ -145,6 +166,18 @@ Deno.serve(async (req) => {
     if (!admins.has(email)) return json({ error: 'not_staff' }, 404);
     if (email === me.email || supers.has(email)) return json({ error: 'protected' }, 403);
 
+    if (action === 'set_office') {
+      const office = String(body.office ?? '');
+      if (!(await officeNames()).has(office)) return json({ error: 'office' }, 400);
+      // Kantor selain Cibubur belum memakai Smart Messenger: peran dikembalikan ke staf.
+      const patch = office === 'cibubur' ? { office } : { office, role: 'staf' };
+      const res = await service(`/rest/v1/portal_admins?email=eq.${encodeURIComponent(email)}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify(patch)
+      });
+      return res.ok ? json({ ok: true }) : json({ error: 'update' }, 500);
+    }
     if (action === 'set_role') {
       if (!validRole(body.role)) return json({ error: 'role' }, 400);
       const res = await service(`/rest/v1/portal_admins?email=eq.${encodeURIComponent(email)}`, {

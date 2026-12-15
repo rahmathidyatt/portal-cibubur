@@ -20,7 +20,7 @@ export async function getGuides(): Promise<CallGuide[]> {
 export async function saveGuides(guides: CallGuide[], auth: AdminAuth): Promise<void> {
   const config = getSupabaseConfig();
   if (!config) throw new Error('Panduan hanya bisa disimpan di portal online.');
-  await supabaseFetch(config, 'rest/v1/portal_settings?on_conflict=key', {
+  await supabaseFetch(config, 'rest/v1/portal_settings?on_conflict=office,key', {
     method: 'POST',
     accessToken: auth.accessToken,
     headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },

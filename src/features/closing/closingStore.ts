@@ -1,3 +1,4 @@
+import { officeFilePath } from '../office/officeStore';
 import type { AdminAuth } from '../../services/bookingStore';
 import { getSupabaseConfig, readLocal, supabaseFetch, writeLocal, type SupabaseConfig } from '../../services/supabaseClient';
 import { dataUrlBytes } from '../../utils/image';
@@ -121,11 +122,11 @@ function createSupabaseStore(config: SupabaseConfig): ClosingStore {
           continue;
         }
         if (!f.dataUrl) continue;
-        const path = `${closing.id}/${f.id}.jpg`;
+        const path = officeFilePath(`${closing.id}/${f.id}.jpg`);
         await upload(path, f.dataUrl, auth);
         let thumbPath: string | undefined;
         if (f.thumbDataUrl) {
-          thumbPath = `${closing.id}/${f.id}-thumb.jpg`;
+          thumbPath = officeFilePath(`${closing.id}/${f.id}-thumb.jpg`);
           await upload(thumbPath, f.thumbDataUrl, auth);
         }
         flyers.push({ id: f.id, path, thumbPath });

@@ -84,7 +84,7 @@ function createSupabaseStore(config: SupabaseConfig): BirthdayStore {
     async upsert(entries, auth) {
       requireAdmin(auth);
       if (entries.length === 0) return;
-      await supabaseFetch(config, 'rest/v1/agent_birthdays?on_conflict=code', {
+      await supabaseFetch(config, 'rest/v1/agent_birthdays?on_conflict=office,code', {
         method: 'POST',
         accessToken: auth.accessToken,
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -94,7 +94,7 @@ function createSupabaseStore(config: SupabaseConfig): BirthdayStore {
       });
       const withYear = entries.filter((e) => e.year);
       if (withYear.length) {
-        await supabaseFetch(config, 'rest/v1/agent_birth_years?on_conflict=code', {
+        await supabaseFetch(config, 'rest/v1/agent_birth_years?on_conflict=office,code', {
           method: 'POST',
           accessToken: auth.accessToken,
           headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },

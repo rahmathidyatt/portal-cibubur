@@ -1444,3 +1444,333 @@ alter function public.admin_presence_touch() set search_path = public;
 insert into public.private_settings (key, value)
 values ('cron_token', replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''))
 on conflict (key) do nothing;
+-- ===================================================================
+-- Multi kantor (Des 2026): data dipisah per kantor. Cibubur = kantor utama (data lama).
+-- Admin kantor lain hanya melihat datanya sendiri; super admin melihat kantor yang sedang dipilih.
+-- ===================================================================
+create table if not exists public.offices (
+  id         text primary key check (id ~ '^[a-z0-9-]{2,40}$'),
+  name       text not null check (char_length(btrim(name)) between 2 and 80),
+  created_at timestamptz not null default now()
+);
+insert into public.offices (id, name) values ('cibubur', 'Brighton HUB Cibubur') on conflict (id) do nothing;
+alter table public.offices enable row level security;
+revoke all on public.offices from anon, authenticated;
+grant select on public.offices to authenticated;
+drop policy if exists "admin read offices" on public.offices;
+create policy "admin read offices" on public.offices for select to authenticated using (public.is_portal_admin());
+
+alter table public.portal_admins add column if not exists office text not null default 'cibubur' references public.offices (id);
+alter table public.portal_super_admins add column if not exists active_office text not null default 'cibubur' references public.offices (id);
+
+-- Kantor yang dipakai permintaan ini: super admin = kantor aktif pilihannya; admin = kantornya;
+-- pengunjung / webhook / server = Cibubur (satu-satunya kantor dengan halaman pengunjung).
+create or replace function public.my_office()
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(
+    (select s.active_office from public.portal_super_admins s where s.email = lower(coalesce(auth.jwt() ->> 'email', ''))),
+    (select a.office from public.portal_admins a where a.email = lower(coalesce(auth.jwt() ->> 'email', ''))),
+    'cibubur'
+  );
+$$;
+grant execute on function public.my_office() to anon, authenticated;
+
+-- Info kantor untuk tampilan admin (nama kantor, daftar kantor untuk super admin).
+create or replace function public.my_office_info()
+returns json
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select json_build_object(
+    'office', public.my_office(),
+    'name', (select name from public.offices where id = public.my_office()),
+    'super', public.is_super_admin(),
+    'offices', case when public.is_super_admin()
+      then (select coalesce(json_agg(json_build_object('id', id, 'name', name) order by (id <> 'cibubur'), name), '[]'::json) from public.offices)
+      else '[]'::json end
+  )
+  where public.is_portal_admin();
+$$;
+revoke all on function public.my_office_info() from public, anon;
+grant execute on function public.my_office_info() to authenticated;
+
+create or replace function public.set_active_office(p_office text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_super_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  if not exists (select 1 from public.offices where id = p_office) then raise exception 'Kantor tidak dikenal'; end if;
+  update public.portal_super_admins set active_office = p_office where email = lower(auth.jwt() ->> 'email');
+end;
+$$;
+revoke all on function public.set_active_office(text) from public, anon;
+grant execute on function public.set_active_office(text) to authenticated;
+
+-- Tambah kantor (super admin). Kode dibuat dari nama, mis. "Brighton HUB Harapan Indah" -> "harapan-indah".
+create or replace function public.create_office(p_name text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_name text := btrim(coalesce(p_name, ''));
+  v_base text;
+  v_id text;
+  n int := 1;
+begin
+  if not public.is_super_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  if char_length(v_name) < 2 or char_length(v_name) > 80 then raise exception 'Nama kantor 2 sampai 80 huruf'; end if;
+  select id into v_id from public.offices where lower(name) = lower(v_name);
+  if v_id is not null then return v_id; end if;
+  v_base := left(trim(both '-' from regexp_replace(
+    regexp_replace(lower(v_name), '^(brighton\s+)?(hub\s+)?', ''), '[^a-z0-9]+', '-', 'g')), 30);
+  if char_length(v_base) < 2 then v_base := 'kantor'; end if;
+  v_id := v_base;
+  while exists (select 1 from public.offices where id = v_id) loop
+    n := n + 1;
+    v_id := v_base || '-' || n;
+  end loop;
+  insert into public.offices (id, name) values (v_id, v_name);
+  return v_id;
+end;
+$$;
+revoke all on function public.create_office(text) from public, anon;
+grant execute on function public.create_office(text) to authenticated;
+
+-- Kolom kantor di setiap tabel data (data lama otomatis = Cibubur).
+do $$
+declare t text;
+begin
+  foreach t in array array['achievements','agent_birth_years','agent_birthdays','announcements','bc_schedules','bc_targets',
+    'bright_day_reports','business_managers','closing_reward_claims','closings','floortime_change_requests',
+    'floortime_registrations','floortime_schedules','jingles','medpro_drops','medpro_notas','messenger_notas',
+    'messenger_orders','minbur_faq','minbur_unanswered','note_labels','notes','office_contacts','portal_settings',
+    'push_subscriptions','room_bookings','training_agents','training_batch'] loop
+    execute format('alter table public.%I add column if not exists office text not null default public.my_office() references public.offices (id)', t);
+    execute format('create index if not exists %I on public.%I (office)', t || '_office_idx', t);
+  end loop;
+end $$;
+
+-- Aturan akses: setiap aturan lama ditambah syarat "baris milik kantor saya".
+do $$
+declare
+  r record;
+  oc constant text := 'office = (select public.my_office())';
+  q text;
+  w text;
+begin
+  for r in
+    select * from pg_policies
+    where schemaname = 'public'
+      and tablename = any (array['achievements','agent_birth_years','agent_birthdays','announcements','bc_schedules','bc_targets',
+        'bright_day_reports','business_managers','closing_reward_claims','closings','floortime_change_requests',
+        'floortime_registrations','floortime_schedules','jingles','medpro_drops','medpro_notas','messenger_notas',
+        'messenger_orders','minbur_faq','minbur_unanswered','note_labels','notes','office_contacts','portal_settings',
+        'push_subscriptions','room_bookings','training_agents','training_batch'])
+      and coalesce(qual, '') not like '%my_office%' and coalesce(with_check, '') not like '%my_office%'
+  loop
+    q := case when coalesce(r.qual, '') in ('', 'true') then oc else '(' || r.qual || ') and ' || oc end;
+    w := case when coalesce(r.with_check, '') in ('', 'true') then oc else '(' || r.with_check || ') and ' || oc end;
+    if r.cmd in ('SELECT', 'DELETE') then
+      execute format('alter policy %I on public.%I using (%s)', r.policyname, r.tablename, q);
+    elsif r.cmd = 'INSERT' then
+      execute format('alter policy %I on public.%I with check (%s)', r.policyname, r.tablename, w);
+    else
+      execute format('alter policy %I on public.%I using (%s) with check (%s)', r.policyname, r.tablename, q, w);
+    end if;
+  end loop;
+end $$;
+
+-- Data khusus Cibubur (Ringkasan / Smart Messenger / Epigram): kantor lain tidak bisa membaca.
+drop policy if exists "admin read ai_usage_log" on public.ai_usage_log;
+create policy "admin read ai_usage_log" on public.ai_usage_log for select to authenticated
+  using (public.is_portal_admin() and (select public.my_office()) = 'cibubur');
+drop policy if exists "authenticated read presence" on public.admin_presence;
+create policy "authenticated read presence" on public.admin_presence for select to authenticated
+  using (public.is_super_admin() or email = lower(auth.jwt() ->> 'email'));
+
+-- Langganan notifikasi mengikuti kantor akun yang mendaftarkannya.
+create or replace function public.push_subscription_office()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  new.office := public.my_office();
+  return new;
+end $$;
+drop trigger if exists push_subscriptions_office on public.push_subscriptions;
+create trigger push_subscriptions_office before insert or update on public.push_subscriptions
+  for each row execute function public.push_subscription_office();
+
+-- Kunci unik baru per kantor (kunci lama dilepas setelah aplikasi baru aktif).
+create unique index if not exists bc_schedules_office_source_key on public.bc_schedules (office, source_key);
+create unique index if not exists bc_targets_office_name_key on public.bc_targets (office, name);
+create unique index if not exists business_managers_office_code_key on public.business_managers (office, code);
+create unique index if not exists floortime_schedules_office_ym_key on public.floortime_schedules (office, year, month);
+create unique index if not exists medpro_drops_office_nota_key on public.medpro_drops (office, nota_no, drop_date);
+create unique index if not exists medpro_notas_office_invoice_key on public.medpro_notas (office, invoice);
+create unique index if not exists note_labels_office_name_key on public.note_labels (office, name);
+create unique index if not exists training_agents_office_name_key on public.training_agents (office, name);
+create unique index if not exists training_batch_office_id_key on public.training_batch (office, id);
+create unique index if not exists agent_birthdays_office_code_key on public.agent_birthdays (office, code);
+create unique index if not exists agent_birth_years_office_code_key on public.agent_birth_years (office, code);
+create unique index if not exists portal_settings_office_key_key on public.portal_settings (office, key);
+
+-- Fungsi publik: hanya data Cibubur.
+create or replace function public.public_training_roster()
+returns table(batch_start date, batch_end date, name text, status text)
+language sql
+stable security definer
+set search_path = public
+as $$
+  with entries as (
+    select a.id, a.name, a.scores, e.value #>> '{}' as d, e.kind, e.sid
+    from public.training_agents a
+    cross join lateral (
+      select key as sid, value, 'pending' as kind from jsonb_each(a.pending)
+      union all
+      select key, value, 'scored' from jsonb_each(coalesce(a.scored_batch, '{}'::jsonb))
+    ) e
+    where a.office = 'cibubur'
+  ),
+  agg as (
+    select name, d::date as bs,
+      bool_or(kind = 'pending') as has_pending,
+      bool_and(kind = 'pending' or coalesce((scores ->> sid)::numeric, 0) >= 60) as all_pass
+    from entries
+    where d ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+    group by id, name, d
+  )
+  select g.bs,
+    coalesce((select b.end_date from public.training_batch b where b.id = 1 and b.office = 'cibubur' and b.start_date = g.bs), g.bs + 3) as be,
+    g.name,
+    case when g.has_pending then 'terdaftar' when g.all_pass then 'lulus' else 'belum-lulus' end
+  from agg g
+  where coalesce((select b.end_date from public.training_batch b where b.id = 1 and b.office = 'cibubur' and b.start_date = g.bs), g.bs + 3) + 7
+        >= (now() at time zone 'Asia/Jakarta')::date
+  order by g.bs desc, g.name;
+$$;
+
+create or replace function public.submit_floortime_request(p_schedule_id uuid, p_agent_id text, p_from_slot text, p_to_slot text, p_reason text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_schedule public.floortime_schedules;
+  v_agent jsonb;
+  v_id uuid;
+begin
+  select * into v_schedule from public.floortime_schedules where id = p_schedule_id and office = 'cibubur';
+  if not found then
+    raise exception 'Jadwal tidak ditemukan';
+  end if;
+  if now() > v_schedule.request_deadline then
+    raise exception 'Batas waktu request sudah lewat';
+  end if;
+  select a into v_agent from jsonb_array_elements(v_schedule.data -> 'agents') a
+    where a ->> 'id' = p_agent_id limit 1;
+  if v_agent is null then
+    raise exception 'Agen tidak ada di jadwal';
+  end if;
+  if not exists (select 1 from jsonb_array_elements(v_schedule.data -> 'slots') s where s ->> 'key' = p_to_slot) then
+    raise exception 'Slot tujuan tidak ada di jadwal';
+  end if;
+  if p_from_slot is not null and not exists (
+    select 1 from jsonb_array_elements(coalesce(v_schedule.data -> 'assignments' -> p_from_slot, '[]'::jsonb)) e
+    where e ->> 'agentId' = p_agent_id
+  ) then
+    raise exception 'Jadwal asal tidak ditemukan untuk agen ini';
+  end if;
+  insert into public.floortime_change_requests (schedule_id, agent_id, agent_name, from_slot, to_slot, reason, office)
+  values (
+    p_schedule_id,
+    p_agent_id,
+    case when coalesce(v_agent ->> 'code', '') <> ''
+      then (v_agent ->> 'name') || ' (' || (v_agent ->> 'code') || ')'
+      else v_agent ->> 'name' end,
+    p_from_slot,
+    p_to_slot,
+    trim(p_reason),
+    v_schedule.office
+  )
+  returning id into v_id;
+  return v_id;
+exception
+  when unique_violation then
+    raise exception 'Request yang sama masih menunggu keputusan admin';
+end;
+$$;
+
+create or replace function public.set_messenger_order_status(p_id bigint, p_status text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_portal_admin() then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  if p_status not in ('belum', 'proses', 'selesai') then
+    raise exception 'status' using errcode = '22023';
+  end if;
+  update public.messenger_orders
+     set status = p_status, status_by = lower(auth.jwt() ->> 'email'), status_at = now()
+   where id = p_id and office = public.my_office();
+end $$;
+
+-- Statistik pengunjung hanya untuk kantor Cibubur.
+do $$
+declare d text;
+begin
+  select pg_get_functiondef('public.page_view_stats(integer)'::regprocedure) into d;
+  if d not like '%my_office%' then
+    execute replace(d, 'if not public.is_portal_admin() then',
+      'if not public.is_portal_admin() or public.my_office() <> ''cibubur'' then');
+  end if;
+end $$;
+
+-- File: kantor Cibubur di folder utama; kantor lain di folder "o/<kode kantor>/".
+create or replace function public.office_path_ok(p_name text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case when public.my_office() = 'cibubur'
+    then coalesce(p_name, '') not like 'o/%'
+    else coalesce(p_name, '') like 'o/' || public.my_office() || '/%' end;
+$$;
+grant execute on function public.office_path_ok(text) to authenticated;
+
+alter policy "admin bright-day objects" on storage.objects
+  using (bucket_id = 'bright-day' and public.is_portal_admin() and public.office_path_ok(name))
+  with check (bucket_id = 'bright-day' and public.is_portal_admin() and public.office_path_ok(name));
+alter policy "admin closing-flyers objects" on storage.objects
+  using (bucket_id = 'closing-flyers' and public.is_portal_admin() and public.office_path_ok(name))
+  with check (bucket_id = 'closing-flyers' and public.is_portal_admin() and public.office_path_ok(name));
+alter policy "admin birthday-photos objects" on storage.objects
+  using (bucket_id = 'birthday-photos' and public.is_portal_admin() and public.office_path_ok(name))
+  with check (bucket_id = 'birthday-photos' and public.is_portal_admin() and public.office_path_ok(name));
+alter policy "admin upload jingles" on storage.objects
+  with check (bucket_id = 'jingles' and public.is_portal_admin() and public.my_office() = 'cibubur');
+alter policy "admin delete jingle files" on storage.objects
+  using (bucket_id = 'jingles' and public.is_portal_admin() and public.my_office() = 'cibubur');
+alter policy "admin read jingle files" on storage.objects
+  using (bucket_id = 'jingles' and public.is_portal_admin() and public.my_office() = 'cibubur');

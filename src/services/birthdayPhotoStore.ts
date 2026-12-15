@@ -1,3 +1,4 @@
+import { officeFilePath } from '../features/office/officeStore';
 import type { AdminAuth } from './bookingStore';
 import { getSupabaseConfig, readLocal, supabaseFetch, writeLocal, type SupabaseConfig } from './supabaseClient';
 
@@ -16,7 +17,8 @@ function requireAdmin(auth: AdminAuth): void {
   if (!auth.isAdmin) throw new Error('Hanya admin yang dapat mengelola foto ulang tahun.');
 }
 
-const fileOf = (code: string) => `${code.toUpperCase()}.jpg`;
+/** Kantor lain disimpan di folder "o/<kode kantor>/" (foto Cibubur tetap di folder utama). */
+const fileOf = (code: string) => officeFilePath(`${code.toUpperCase()}.jpg`);
 
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -61,7 +63,7 @@ function createSupabaseStore(config: SupabaseConfig): BirthdayPhotoStore {
       const res = await supabaseFetch(config, `storage/v1/object/list/${BUCKET}`, {
         method: 'POST',
         accessToken: auth.accessToken,
-        body: JSON.stringify({ prefix: '', limit: 1000, sortBy: { column: 'name', order: 'asc' } })
+        body: JSON.stringify({ prefix: officeFilePath(''), limit: 1000, sortBy: { column: 'name', order: 'asc' } })
       });
       const rows = (await res.json()) as { name: string }[];
       return rows.map((r) => r.name).filter((n) => n.endsWith('.jpg')).map((n) => n.replace(/\.jpg$/, ''));

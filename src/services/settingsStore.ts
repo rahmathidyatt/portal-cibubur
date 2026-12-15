@@ -48,7 +48,7 @@ export async function saveBirthdayWish(wish: BirthdayWish, auth: AdminAuth): Pro
   if (!config) {
     writeLocal(LOCAL_KEY, value);
   } else {
-    await supabaseFetch(config, 'rest/v1/portal_settings?on_conflict=key', {
+    await supabaseFetch(config, 'rest/v1/portal_settings?on_conflict=office,key', {
       method: 'POST',
       accessToken: auth.accessToken,
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -95,7 +95,7 @@ export async function saveDisplaySettings(value: DisplaySettings, auth: AdminAut
   if (!config) {
     writeLocal(DISPLAY_LOCAL, value);
   } else {
-    const res = await supabaseFetch(config, 'rest/v1/portal_settings?on_conflict=key', {
+    const res = await supabaseFetch(config, 'rest/v1/portal_settings?on_conflict=office,key', {
       method: 'POST',
       accessToken: auth.accessToken,
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },

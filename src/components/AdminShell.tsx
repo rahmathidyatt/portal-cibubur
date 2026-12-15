@@ -1,3 +1,6 @@
+import { useAdmin } from '../hooks/useAdmin';
+import { menuAllowedFor } from '../features/office/office';
+import { switchOffice, useMyOffice } from '../features/office/officeStore';
 import React, { useEffect, useState } from 'react';
 import { Flag, Trophy, CalendarCheck, ChevronDown, GraduationCap, TrendingUp, ChevronLeft, ChevronRight, ShieldCheck, FileSpreadsheet } from 'lucide-react';
 import type { PortalRoute } from '../hooks/useHashRoute';
@@ -137,7 +140,21 @@ export const AdminShell: React.FC<AdminShellProps> = ({ route, email, children }
   // Peran Messenger hanya melihat grup Messenger; menu lain disembunyikan sampai peran diketahui.
   const role = useMyRole();
   const badges = useBadges();
-  const links = STAFF_LINKS.filter((l) => (role === 'messenger' ? l.group === 'Smart Messenger' : role !== null && (!('superOnly' in l && l.superOnly) || superAdmin)));
+  // Kantor selain Cibubur: grup Ringkasan, Smart Messenger & Konten portal dikosongkan (kecuali Ulang tahun agen).
+  const office = useMyOffice();
+  const { auth } = useAdmin();
+  const links = STAFF_LINKS.filter(
+    (l) =>
+      office !== null &&
+      menuAllowedFor(office.office, l) &&
+      (role === 'messenger' ? l.group === 'Smart Messenger' : role !== null && (!('superOnly' in l && l.superOnly) || superAdmin))
+  );
+  // Menu yang tidak tersedia untuk kantor ini: arahkan ke menu pertama yang ada.
+  useEffect(() => {
+    if (office === null || role === null || links.length === 0) return;
+    if (!links.some((l) => l.route === route)) window.location.replace(links[0].href);
+  }, [office, role, links, route]);
+  const [switching, setSwitching] = useState(false);
   const [collapsed, setCollapsedState] = useState<boolean>(readCollapsed);
   const [openParents, setOpenParents] = useState<Set<string>>(new Set());
   const toggleParent = (name: string) =>
@@ -201,6 +218,31 @@ export const AdminShell: React.FC<AdminShellProps> = ({ route, email, children }
           >
             {email}
           </button>
+        )}
+        {office && (
+          <p className="mt-1 truncate text-xs font-semibold text-slate-700" title="Kantor">
+            {office.name}
+          </p>
+        )}
+        {office?.isSuper && office.offices.length > 1 && (
+          <label className="mt-2 block text-[11px] font-semibold text-slate-500">
+            Lihat data kantor
+            <select
+              value={office.office}
+              disabled={switching}
+              onChange={(e) => {
+                setSwitching(true);
+                void switchOffice(e.target.value, auth).catch(() => setSwitching(false));
+              }}
+              className="mt-1 w-full rounded-lg bg-stone-50 px-2 py-1.5 text-xs font-semibold text-slate-900 ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400"
+            >
+              {office.offices.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
       </div>
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">

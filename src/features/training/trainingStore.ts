@@ -173,7 +173,7 @@ function createSupabaseStore(config: SupabaseConfig): TrainingStore {
     async importMany(agents, auth) {
       requireAdmin(auth);
       if (agents.length === 0) return;
-      await supabaseFetch(config, 'rest/v1/training_agents?on_conflict=name', {
+      await supabaseFetch(config, 'rest/v1/training_agents?on_conflict=office,name', {
         method: 'POST',
         accessToken: auth.accessToken,
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -188,7 +188,7 @@ function createSupabaseStore(config: SupabaseConfig): TrainingStore {
     },
     async setBatch(batch, auth) {
       requireAdmin(auth);
-      await supabaseFetch(config, 'rest/v1/training_batch?on_conflict=id', {
+      await supabaseFetch(config, 'rest/v1/training_batch?on_conflict=office,id', {
         method: 'POST',
         accessToken: auth.accessToken,
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },

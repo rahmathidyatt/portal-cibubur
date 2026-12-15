@@ -199,7 +199,7 @@ function createSupabaseStore(config: SupabaseConfig): BcStore {
         .filter((t) => new Date(t.nextAt) > now)
         .map((t) => ({ title: t.title, kind: t.kind, next_at: t.nextAt, source_key: t.sourceKey }));
       if (rows.length === 0) return;
-      await call('rest/v1/bc_schedules?on_conflict=source_key', auth, {
+      await call('rest/v1/bc_schedules?on_conflict=office,source_key', auth, {
         method: 'POST',
         headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
         body: JSON.stringify(rows)
@@ -207,7 +207,7 @@ function createSupabaseStore(config: SupabaseConfig): BcStore {
     },
     async syncDaily(auth) {
       requireAdmin(auth);
-      await call('rest/v1/bc_schedules?on_conflict=source_key', auth, {
+      await call('rest/v1/bc_schedules?on_conflict=office,source_key', auth, {
         method: 'POST',
         headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
         body: JSON.stringify(

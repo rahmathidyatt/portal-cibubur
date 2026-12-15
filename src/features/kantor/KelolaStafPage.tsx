@@ -3,7 +3,22 @@ import { Copy, KeyRound, Loader2, UserPlus } from 'lucide-react';
 import { useAdmin } from '../../hooks/useAdmin';
 import { ConfirmCancelButton } from '../../components/ConfirmCancelButton';
 import { useIsSuperAdmin } from './superAdmin';
-import { createStaff, generatePassword, listStaff, ROLE_LABEL, setStaffRole, updateStaff, type StaffAccount, type StaffAction, type StaffRole } from './staffStore';
+import {
+  createStaff,
+  generatePassword,
+  listStaff,
+  ROLE_LABEL,
+  setStaffOffice,
+  setStaffRole,
+  updateStaff,
+  type StaffAccount,
+  type StaffAction,
+  type StaffRole
+} from './staffStore';
+import { MAIN_OFFICE } from '../office/office';
+import { createOffice, useMyOffice } from '../office/officeStore';
+
+const NEW_OFFICE = '__baru__';
 
 const card = 'rounded-2xl bg-white p-5 ring-1 ring-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)]';
 const input =
@@ -14,8 +29,10 @@ const fmt = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Belum pernah';
 
 /** Pesan siap kirim ke staf berisi alamat portal, email, dan kata sandi sementara. */
-function credentialText(email: string, password: string): string {
-  return `Akun admin Portal HUB Cibubur\nAlamat: ${window.location.origin}\nEmail: ${email}\nKata sandi sementara: ${password}\n\nMasuk lewat tombol "Masuk staf" di bagian bawah halaman.`;
+function credentialText(email: string, password: string, officeName: string, main: boolean): string {
+  return main
+    ? `Akun admin Portal HUB Cibubur\nAlamat: ${window.location.origin}\nEmail: ${email}\nKata sandi sementara: ${password}\n\nMasuk lewat tombol "Masuk staf" di bagian bawah halaman.`
+    : `Akun admin portal ${officeName}\nAlamat login: ${window.location.origin}/login\nEmail: ${email}\nKata sandi sementara: ${password}`;
 }
 
 export const KelolaStafPage: React.FC = () => {
@@ -26,9 +43,14 @@ export const KelolaStafPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState(() => generatePassword());
   const [role, setRole] = useState<StaffRole>('staf');
+  // Kantor akun baru: pilih dari daftar, atau tambah kantor baru (mencegah salah ketik yang memisahkan data).
+  const officeInfo = useMyOffice();
+  const offices = officeInfo?.offices.length ? officeInfo.offices : [{ id: MAIN_OFFICE, name: 'Brighton HUB Cibubur' }];
+  const [office, setOffice] = useState<string>(MAIN_OFFICE);
+  const [newOffice, setNewOffice] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [credential, setCredential] = useState<{ email: string; password: string; reset: boolean } | null>(null);
+  const [credential, setCredential] = useState<{ email: string; password: string; reset: boolean; office: string; officeName: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
   const load = useCallback(async () => {
@@ -73,12 +95,22 @@ export const KelolaStafPage: React.FC = () => {
     e.preventDefault();
     const target = email.trim().toLowerCase();
     void run('create', async () => {
-      await createStaff(target, password, auth, role);
-      setCredential({ email: target, password, reset: false });
+      let officeId = office;
+      if (office === NEW_OFFICE) {
+        if (newOffice.trim().length < 2) throw new Error('Isi nama kantor baru.');
+        officeId = await createOffice(newOffice.trim(), auth);
+      }
+      // Kantor selain Cibubur belum memakai menu Smart Messenger, jadi perannya selalu Staf.
+      const officeRole = officeId === MAIN_OFFICE ? role : 'staf';
+      await createStaff(target, password, auth, officeRole, officeId);
+      const officeName = office === NEW_OFFICE ? newOffice.trim() : (offices.find((o) => o.id === officeId)?.name ?? officeId);
+      setCredential({ email: target, password, reset: false, office: officeId, officeName });
       setCopied(false);
       setEmail('');
       setPassword(generatePassword());
       setRole('staf');
+      setOffice(officeId);
+      setNewOffice('');
     });
   };
 
@@ -87,7 +119,7 @@ export const KelolaStafPage: React.FC = () => {
       if (action === 'reset_password') {
         const pw = generatePassword();
         await updateStaff(s.id, action, auth, pw);
-        setCredential({ email: s.email, password: pw, reset: true });
+        setCredential({ email: s.email, password: pw, reset: true, office: s.office, officeName: s.office_name });
         setCopied(false);
       } else await updateStaff(s.id, action, auth);
     });
@@ -95,7 +127,9 @@ export const KelolaStafPage: React.FC = () => {
   const copy = async () => {
     if (!credential) return;
     try {
-      await navigator.clipboard.writeText(credentialText(credential.email, credential.password));
+      await navigator.clipboard.writeText(
+        credentialText(credential.email, credential.password, credential.officeName, credential.office === MAIN_OFFICE)
+      );
       setCopied(true);
     } catch {
       setCopied(false);
@@ -132,16 +166,41 @@ export const KelolaStafPage: React.FC = () => {
               <span className="mt-1 block font-normal text-slate-500">Minimal 8 karakter. Berikan ke staf setelah akun dibuat.</span>
             </label>
             <label className="block text-xs font-semibold text-slate-700">
-              Peran
-              <select className={`${input} mt-1 bg-white`} value={role} onChange={(e) => setRole(e.target.value as StaffRole)}>
-                {(Object.keys(ROLE_LABEL) as StaffRole[]).map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABEL[r]}
+              Kantor
+              <select className={`${input} mt-1 bg-white`} value={office} onChange={(e) => setOffice(e.target.value)}>
+                {offices.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
                   </option>
                 ))}
+                <option value={NEW_OFFICE}>+ Tambah kantor baru…</option>
               </select>
-              <span className="mt-1 block font-normal text-slate-500">Operasional & finance pakai Staf. Messenger langsung masuk ke Nota Smart Messenger tanpa menu lain.</span>
+              {office === NEW_OFFICE && (
+                <input
+                  className={`${input} mt-2`}
+                  value={newOffice}
+                  maxLength={80}
+                  onChange={(e) => setNewOffice(e.target.value)}
+                  placeholder="mis. Brighton HUB Harapan Indah"
+                />
+              )}
+              <span className="mt-1 block font-normal text-slate-500">
+                Staf hanya melihat data kantornya. Kantor selain Cibubur masuk lewat {window.location.origin}/login.
+              </span>
             </label>
+            {office === MAIN_OFFICE && (
+              <label className="block text-xs font-semibold text-slate-700">
+                Peran
+                <select className={`${input} mt-1 bg-white`} value={role} onChange={(e) => setRole(e.target.value as StaffRole)}>
+                  {(Object.keys(ROLE_LABEL) as StaffRole[]).map((r) => (
+                    <option key={r} value={r}>
+                      {ROLE_LABEL[r]}
+                    </option>
+                  ))}
+                </select>
+                <span className="mt-1 block font-normal text-slate-500">Operasional & finance pakai Staf. Messenger langsung masuk ke Nota Smart Messenger tanpa menu lain.</span>
+              </label>
+            )}
             <button type="submit" disabled={busy !== null || !email.trim() || password.length < 8} className={`${btn} w-full bg-slate-950 text-white hover:bg-slate-800`}>
               {busy === 'create' ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
               Daftarkan
@@ -173,6 +232,7 @@ export const KelolaStafPage: React.FC = () => {
                     <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold text-slate-900">{s.email}</span>
+                        <span className="block truncate text-xs font-semibold text-slate-600">{s.office_name}</span>
                         <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                           {s.me && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-800">Anda</span>}
                           {s.super_admin && <span className="rounded bg-slate-900 px-1.5 py-0.5 font-bold text-white">Super admin</span>}
@@ -187,6 +247,19 @@ export const KelolaStafPage: React.FC = () => {
                       </span>
                       {!locked && (
                         <span className="flex flex-wrap items-center gap-1.5">
+                          <select
+                            aria-label={`Kantor ${s.email}`}
+                            disabled={busy !== null}
+                            value={s.office}
+                            onChange={(e) => void run(`${s.id}:office`, () => setStaffOffice(s.id, e.target.value, auth))}
+                            className="max-w-[11rem] cursor-pointer rounded-lg bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-300 hover:ring-amber-400"
+                          >
+                            {offices.map((o) => (
+                              <option key={o.id} value={o.id}>
+                                {o.name}
+                              </option>
+                            ))}
+                          </select>
                           <select
                             aria-label={`Peran ${s.email}`}
                             disabled={busy !== null}

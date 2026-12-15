@@ -48,7 +48,7 @@ export async function saveLimits(limits: GeminiLimits, auth: AdminAuth): Promise
   const config = getSupabaseConfig();
   if (!config) throw new Error('Batas hanya bisa disimpan di portal online.');
   if (!(limits.flash > 0) || !(limits.lite > 0)) throw new Error('Isi batas harian dengan angka lebih dari 0.');
-  await supabaseFetch(config, 'rest/v1/portal_settings?on_conflict=key', {
+  await supabaseFetch(config, 'rest/v1/portal_settings?on_conflict=office,key', {
     method: 'POST',
     accessToken: auth.accessToken,
     headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },

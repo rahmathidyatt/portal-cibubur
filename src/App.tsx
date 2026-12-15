@@ -37,6 +37,9 @@ import { AdminShell } from './components/AdminShell';
 import { MESSENGER_HOME, MESSENGER_ROUTES, useMyRole } from './features/kantor/role';
 import { ValuesBand } from './components/ValuesBand';
 import { BrandMark } from './components/BrandMark';
+import { BirthdayReminder } from './components/BirthdayReminder';
+import { MAIN_OFFICE } from './features/office/office';
+import { useMyOffice } from './features/office/officeStore';
 
 // Alat staf dimuat terpisah agar halaman publik tetap ringan (PDF/ZIP/Excel hanya untuk staf).
 const FloorTimeSchedulerPage = lazy(() =>
@@ -68,7 +71,7 @@ const OrderMasukPage = lazy(() => import('./features/nota/OrderMasukPage').then(
 const NotaMessengerPage = lazy(() =>
   import('./features/nota/NotaMessengerPage').then((m) => ({ default: m.NotaMessengerPage }))
 );
-import { LoginDialog } from './components/LoginDialog';
+import { LoginDialog, LoginForm } from './components/LoginDialog';
 import { LangProvider, LangToggle, useLang } from './i18n/lang';
 import { useAutoTranslate } from './i18n/AutoTranslate';
 import { AdminProvider, useAdmin } from './hooks/useAdmin';
@@ -172,6 +175,77 @@ function PortalApp() {
   useEffect(() => {
     void recordVisit(route);
   }, [route]);
+
+  // Multi kantor: kantor selain Cibubur tidak punya halaman pengunjung, hanya area admin.
+  const office = useMyOffice();
+  const branch = isAdmin && office !== null && office.office !== MAIN_OFFICE;
+  const onLoginPath = typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === '/login';
+  const branchHome = '#staf-bc';
+  useEffect(() => {
+    // Sudah masuk di /login: buka area admin kantornya.
+    if (onLoginPath && isAdmin && office !== null) window.location.replace(`/${branch ? branchHome : adminHome}`);
+  }, [onLoginPath, isAdmin, office, branch, adminHome]);
+  useEffect(() => {
+    if (branch && !isStaffRoute(route)) window.location.replace(branchHome);
+  }, [branch, route]);
+  const signOutTo = useCallback(async () => {
+    const toLogin = branch;
+    await signOut();
+    if (toLogin) window.location.replace('/login');
+  }, [branch, signOut]);
+
+  if (onLoginPath && !isAdmin) {
+    return (
+      <div className="min-h-screen grid place-items-center bg-stone-50 p-4">
+        <div className="w-full max-w-sm">
+          <BrandMark className="mb-5" sub="PORTAL ADMIN" />
+          <LoginForm onDone={() => undefined} className="!shadow-xl" />
+        </div>
+      </div>
+    );
+  }
+  if (isAdmin && (office === null || (onLoginPath && office !== null))) {
+    return <div className="min-h-screen bg-stone-50" aria-label="Memuat" />;
+  }
+  if (branch) {
+    // Area admin kantor lain: header ringkas (merek, kantor, keluar) + menu admin.
+    return (
+      <div className="min-h-screen flex flex-col bg-white text-slate-900">
+        <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+          <div className="mx-auto flex max-w-[1140px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
+            <a href={branchHome} aria-label={`${office.name} — area admin`} className="flex min-w-0 items-center gap-3">
+              <BrandMark sub={office.name.replace(/^brighton\s+/i, '').toUpperCase()} />
+            </a>
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="hidden truncate text-xs font-semibold text-slate-600 sm:block">{office.name}</span>
+              <button
+                type="button"
+                onClick={() => void signOutTo()}
+                title={`Masuk sebagai ${session?.email ?? 'admin'}`}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 ring-1 ring-emerald-200 rounded-lg transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Keluar
+              </button>
+            </div>
+          </div>
+        </header>
+        {/* Pengingat ulang tahun agen kantor ini (data ulang tahun terpisah per kantor). */}
+        <div className="mx-auto w-full max-w-[1140px] px-4 sm:px-6 empty:hidden">
+          <BirthdayReminder today={todayInJakarta()} />
+        </div>
+        <main className="flex-1">
+          {isStaffRoute(route) && (
+            <AdminShell route={route} email={session?.email ?? null}>
+              <Suspense fallback={<div className="min-h-[60vh]" aria-label="Memuat" />}>
+                <StaffPage route={route} />
+              </Suspense>
+            </AdminShell>
+          )}
+        </main>
+      </div>
+    );
+  }
 
   const opsStaff = OFFICE_STAFF_CONTACTS[0];
 

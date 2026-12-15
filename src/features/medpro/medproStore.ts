@@ -262,7 +262,7 @@ function createSupabaseStore(config: SupabaseConfig): MedproStore {
       requireAdmin(auth);
       if (list.length === 0) return 0;
       const res = await send(
-        'rest/v1/medpro_notas?on_conflict=invoice&select=id',
+        'rest/v1/medpro_notas?on_conflict=office,invoice&select=id',
         'POST',
         auth,
         list.map(fullNotaRow).filter((r) => r.invoice.length >= 5 && r.invoice.length <= 60),
@@ -299,7 +299,7 @@ function createSupabaseStore(config: SupabaseConfig): MedproStore {
       requireAdmin(auth);
       if (list.length === 0) return 0;
       const res = await send(
-        'rest/v1/medpro_drops?on_conflict=nota_no,drop_date&select=id',
+        'rest/v1/medpro_drops?on_conflict=office,nota_no,drop_date&select=id',
         'POST',
         auth,
         list.map(fullDropRow).filter((r) => r.office && r.nota_no),
