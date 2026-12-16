@@ -576,7 +576,7 @@ function SiteFooter({ isAdmin, onLogin, glass, staff }: { isAdmin: boolean; onLo
   const anniv = officeAnniversary(OFFICE_IDENTITY.foundedDate, today);
   const copyright = (
     <span>
-      © {today.slice(0, 4)} Portal Cibubur
+      © {today.slice(0, 4)} Satu Portal
     </span>
   );
   const login = !isAdmin && (
