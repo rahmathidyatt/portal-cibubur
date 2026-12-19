@@ -3,9 +3,10 @@ import { addDays, PASS_SCORE, type TrainingAgent, type TrainingBatch } from './t
 /**
  * Daftar training di beranda, diambil dari Rekap Training (agen yang didaftarkan ke batch).
  * Publik hanya melihat nama + status warna, tidak pernah nilai.
- *   terdaftar   = masih menunggu nilai batch itu
+ *   terdaftar   = masih menunggu nilai batch itu (batch belum selesai)
  *   lulus       = nilai batch itu sudah masuk & semua ≥ PASS_SCORE (hijau)
- *   belum-lulus = nilai sudah masuk, ada yang < PASS_SCORE (merah)
+ *   belum-lulus = ada nilai < PASS_SCORE, atau tidak mengikuti: ditandai "Tidak mengikuti" oleh admin
+ *                 atau batch sudah selesai tetapi nilainya belum masuk (merah)
  * Batch hilang dari beranda 7 hari setelah tanggal selesai.
  */
 export type RosterStatus = 'terdaftar' | 'lulus' | 'belum-lulus';
@@ -30,14 +31,17 @@ const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
 export function rosterFromAgents(agents: TrainingAgent[], batch: TrainingBatch | null, today: string): RosterEntry[] {
   const out: RosterEntry[] = [];
   for (const a of agents) {
-    const dates = new Set([...Object.values(a.pending), ...Object.values(a.scoredBatch ?? {})].filter(isDate));
+    const missed = a.missed ?? {};
+    const dates = new Set([...Object.values(a.pending), ...Object.values(a.scoredBatch ?? {}), ...Object.values(missed)].filter(isDate));
     for (const d of dates) {
       const end = batch && batch.start === d ? batch.end : addDays(d, 3);
       if (addDays(end, KEEP_DAYS) < today) continue;
       const pending = Object.values(a.pending).includes(d);
+      const ended = end < today;
       const scored = Object.entries(a.scoredBatch ?? {}).filter(([, b]) => b === d).map(([sid]) => sid);
-      const pass = scored.every((sid) => (a.scores[sid] ?? 0) >= PASS_SCORE);
-      out.push({ batchStart: d, batchEnd: end, name: a.name, status: pending ? 'terdaftar' : pass ? 'lulus' : 'belum-lulus' });
+      const pass = scored.every((sid) => (a.scores[sid] ?? 0) >= PASS_SCORE) && !Object.values(missed).includes(d);
+      const status: RosterStatus = pending && !ended ? 'terdaftar' : !pending && pass ? 'lulus' : 'belum-lulus';
+      out.push({ batchStart: d, batchEnd: end, name: a.name, status });
     }
   }
   return out;

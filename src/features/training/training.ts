@@ -40,6 +40,8 @@ export interface TrainingAgent {
   gender?: 'L' | 'P' | null;
   /** Batch asal nilai tiap sesi (id sesi → tanggal batch), dicatat saat nilai mengisi pendaftaran; untuk BC hasil training. */
   scoredBatch?: Record<string, string>;
+  /** Sesi yang didaftarkan tetapi tidak diikuti (id sesi → tanggal batch); tampil "Belum lulus" di beranda. */
+  missed?: Record<string, string>;
   /** Nilai dari Tracking Nilai yang belum diinput ke web resmi Brighton (id sesi → nilai); oranye di rekap. */
   toEnter?: Record<string, number>;
   note?: string;
@@ -64,6 +66,16 @@ export function agentStatus(agent: TrainingAgent): AgentStatus {
   if (statuses.includes('menunggu')) return 'menunggu';
   if (agent.graduated || statuses.every((s) => s === 'lulus')) return 'lulus';
   return 'belum';
+}
+
+/** Ke-12 sesi Training Brighton sudah lulus (nilai ≥ 60). */
+export function allSessionsPassed(agent: TrainingAgent): boolean {
+  return TRAINING_MODULES.every((m) => (agent.scores[m.id] ?? -1) >= PASS_SCORE);
+}
+
+/** Semua sesi lulus → otomatis ditetapkan lulus (ikut tersimpan). */
+export function autoGraduate(agent: TrainingAgent): TrainingAgent {
+  return !agent.graduated && allSessionsPassed(agent) ? { ...agent, graduated: true } : agent;
 }
 
 export function passedCount(agent: TrainingAgent): number {
@@ -457,8 +469,11 @@ export function buildReminderBc(
 }
 
 /** "Tidak mengikuti": batalkan seluruh pendaftaran sesi yang masih menunggu nilai. */
+/** Tidak mengikuti: pendaftaran dibatalkan dan dicatat sebagai sesi yang tidak diikuti pada batch itu. */
 export function cancelAllPending(agent: TrainingAgent): TrainingAgent {
-  return { ...agent, pending: {} };
+  const missed = { ...(agent.missed ?? {}) };
+  for (const [sid, date] of Object.entries(agent.pending)) if (date) missed[sid] = date;
+  return { ...agent, pending: {}, ...(Object.keys(missed).length ? { missed } : {}) };
 }
 
 /* ------------------------------------------------------------------ */

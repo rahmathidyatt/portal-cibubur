@@ -1786,3 +1786,60 @@ alter table public.note_labels drop constraint if exists note_labels_name_key;
 alter table public.training_agents drop constraint if exists training_agents_name_key;
 -- Kunci utama per kantor (jalankan sekali; sudah diterapkan di proyek):
 --   training_batch (office, id), agent_birthdays (office, code), agent_birth_years (office, code), portal_settings (office, key)
+-- ===================================================================
+-- Training (Des 2026): peserta yang tidak mengikuti = belum lulus di beranda;
+-- 12 sesi lulus = otomatis ditetapkan lulus.
+-- ===================================================================
+alter table public.training_agents add column if not exists missed jsonb not null default '{}'::jsonb;
+
+create or replace function public.public_training_roster()
+returns table(batch_start date, batch_end date, name text, status text)
+language sql
+stable security definer
+set search_path = public
+as $$
+  with entries as (
+    select a.id, a.name, a.scores, e.value #>> '{}' as d, e.kind, e.sid
+    from public.training_agents a
+    cross join lateral (
+      select key as sid, value, 'pending' as kind from jsonb_each(a.pending)
+      union all
+      select key, value, 'scored' from jsonb_each(coalesce(a.scored_batch, '{}'::jsonb))
+      union all
+      select key, value, 'missed' from jsonb_each(coalesce(a.missed, '{}'::jsonb))
+    ) e
+    where a.office = 'cibubur'
+  ),
+  agg as (
+    select name, d::date as bs,
+      bool_or(kind = 'pending') as has_pending,
+      bool_or(kind = 'missed') as has_missed,
+      bool_and(kind <> 'scored' or coalesce((scores ->> sid)::numeric, 0) >= 60) as all_pass
+    from entries
+    where d ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+    group by id, name, d
+  ),
+  dated as (
+    select g.*,
+      coalesce((select b.end_date from public.training_batch b where b.id = 1 and b.office = 'cibubur' and b.start_date = g.bs), g.bs + 3) as be
+    from agg g
+  )
+  select bs, be, name,
+    case
+      when has_pending and be >= (now() at time zone 'Asia/Jakarta')::date then 'terdaftar'
+      when not has_pending and not has_missed and all_pass then 'lulus'
+      else 'belum-lulus'
+    end
+  from dated
+  where be + 7 >= (now() at time zone 'Asia/Jakarta')::date
+  order by bs desc, name;
+$$;
+
+-- Agen yang ke-12 sesinya sudah lulus langsung ditetapkan lulus.
+update public.training_agents a
+   set graduated = true
+ where not coalesce(a.graduated, false)
+   and (select count(*) from jsonb_each_text(a.scores) s
+        where s.key in ('bisnis-bersama','etika-pelayanan','tentang-bisnis','kebiasaan-sukses','primary-secondary','listing-modal',
+                        'dokumen-kepemilikan','alur-transaksi','branding-expose','senjata-teknologi','klien-percaya','negosiasi')
+          and s.value ~ '^[0-9.]+$' and s.value::numeric >= 60) = 12;

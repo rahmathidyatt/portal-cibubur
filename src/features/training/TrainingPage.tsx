@@ -17,6 +17,7 @@ import {
   resultBatches,
   addDays,
   batchEnd,
+  allSessionsPassed,
   buildAgentTrainingBc,
   buildReminderBc,
   formatBatchRange,
@@ -774,17 +775,20 @@ const AgentMenu: React.FC<{
               Tidak mengikuti
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              onToggleGraduate(!agent.graduated);
-            }}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-slate-800 hover:bg-slate-50 cursor-pointer"
-          >
-            <Award className="h-4 w-4 text-green-700" />
-            {agent.graduated ? 'Batalkan tetapkan lulus' : 'Tetapkan lulus'}
-          </button>
+          {/* 12 sesi sudah lulus: otomatis ditetapkan lulus, jadi tidak bisa dibatalkan. */}
+          {!allSessionsPassed(agent) && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onToggleGraduate(!agent.graduated);
+              }}
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-slate-800 hover:bg-slate-50 cursor-pointer"
+            >
+              <Award className="h-4 w-4 text-green-700" />
+              {agent.graduated ? 'Batalkan tetapkan lulus' : 'Tetapkan lulus'}
+            </button>
+          )}
           <div className="px-2.5 py-1.5">
             <ConfirmCancelButton label="Hapus agen" confirmLabel="Ya, hapus" onConfirm={onDelete} />
           </div>

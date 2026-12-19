@@ -7,7 +7,7 @@ import {
   writeLocal,
   type SupabaseConfig
 } from '../../services/supabaseClient';
-import type { TrainingAgent, TrainingBatch } from './training';
+import { allSessionsPassed, autoGraduate, type TrainingAgent, type TrainingBatch } from './training';
 
 /** Rekap Training Brighton (khusus admin). */
 export interface TrainingStore {
@@ -39,7 +39,7 @@ function createLocalStore(): TrainingStore {
   const store: TrainingStore = {
     async list(auth) {
       requireAdmin(auth);
-      return readAll();
+      return readAll().map(autoGraduate);
     },
     async add(name, auth) {
       requireAdmin(auth);
@@ -50,11 +50,11 @@ function createLocalStore(): TrainingStore {
     },
     async save(agent, auth) {
       requireAdmin(auth);
-      writeLocal(KEY, readAll().map((a) => (a.id === agent.id ? agent : a)));
+      writeLocal(KEY, readAll().map((a) => (a.id === agent.id ? autoGraduate(agent) : a)));
     },
     async saveMany(agents, auth) {
       requireAdmin(auth);
-      const map = new Map(agents.map((a) => [a.id, a]));
+      const map = new Map(agents.map((a) => [a.id, autoGraduate(a)]));
       writeLocal(KEY, readAll().map((a) => map.get(a.id) ?? a));
     },
     async remove(id, auth) {
@@ -93,6 +93,7 @@ interface Row {
   gender: 'L' | 'P' | null;
   scored_batch?: Record<string, string> | null;
   to_enter?: Record<string, number> | null;
+  missed?: Record<string, string> | null;
 }
 
 const toAgent = (r: Row): TrainingAgent => ({
@@ -100,23 +101,25 @@ const toAgent = (r: Row): TrainingAgent => ({
   name: r.name,
   scores: r.scores ?? {},
   pending: r.pending ?? {},
-  graduated: r.graduated ?? false,
+  // 12 sesi lulus = otomatis ditetapkan lulus (ikut tersimpan saat agen disimpan berikutnya).
+  graduated: Boolean(r.graduated) || allSessionsPassed({ id: r.id, name: r.name, scores: r.scores ?? {}, pending: r.pending ?? {} }),
   gender: r.gender ?? null,
   ...(r.note ? { note: r.note } : {}),
   ...(r.scored_batch && Object.keys(r.scored_batch).length ? { scoredBatch: r.scored_batch } : {}),
-  ...(r.to_enter && Object.keys(r.to_enter).length ? { toEnter: r.to_enter } : {})
+  ...(r.to_enter && Object.keys(r.to_enter).length ? { toEnter: r.to_enter } : {}),
+  ...(r.missed && Object.keys(r.missed).length ? { missed: r.missed } : {})
 });
 
 const toRow = (a: Omit<TrainingAgent, 'id'>) => ({
   name: a.name,
   scores: a.scores,
   pending: a.pending,
-  graduated: a.graduated ?? false,
+  graduated: Boolean(a.graduated) || allSessionsPassed({ id: '', ...a }),
   note: a.note ?? null,
   updated_at: new Date().toISOString()
 });
 /** Simpan agen yang sudah ada (ikut L/P). Impor Excel tidak menyentuh L/P. */
-const toFullRow = (a: Omit<TrainingAgent, 'id'>) => ({ ...toRow(a), gender: a.gender ?? null, scored_batch: a.scoredBatch ?? {}, to_enter: a.toEnter ?? {} });
+const toFullRow = (a: Omit<TrainingAgent, 'id'>) => ({ ...toRow(a), gender: a.gender ?? null, scored_batch: a.scoredBatch ?? {}, to_enter: a.toEnter ?? {}, missed: a.missed ?? {} });
 
 function createSupabaseStore(config: SupabaseConfig): TrainingStore {
   return {
@@ -124,7 +127,7 @@ function createSupabaseStore(config: SupabaseConfig): TrainingStore {
       requireAdmin(auth);
       const res = await supabaseFetch(
         config,
-        'rest/v1/training_agents?select=id,name,scores,pending,graduated,note,gender,scored_batch,to_enter&order=created_at.asc,name.asc,id.asc',
+        'rest/v1/training_agents?select=id,name,scores,pending,graduated,note,gender,scored_batch,to_enter,missed&order=created_at.asc,name.asc,id.asc',
         { accessToken: auth.accessToken }
       );
       return ((await res.json()) as Row[]).map(toAgent);
