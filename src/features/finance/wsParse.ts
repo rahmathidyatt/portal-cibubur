@@ -129,7 +129,9 @@ export function parseSectioned(html: string): SectionedReport {
       continue;
     }
     if (!current) continue;
-    if (isoDate(row[0])) {
+    // Baris data = salah satu dari Tgl Realisasi / Tgl Lapor / Tgl Closing berisi tanggal
+    // (closing yang belum direalisasi tidak punya Tgl Realisasi, tetapi tetap dihitung di total file).
+    if (isoDate(row[0]) || isoDate(row[1]) || isoDate(row[2])) {
       const rec: Rec = {};
       current.header.forEach((h, i) => (rec[h] = row[i] ?? ''));
       current.rows.push(rec);

@@ -52,6 +52,16 @@ test('report bersection: bagian, baris, subtotal & grand total', () => {
   assert.equal(r.fileTotalCommission, 2900000);
 });
 
+test('baris tanpa Tgl Realisasi (belum direalisasi) tetap terbaca', () => {
+  const noReal = wrow('3', '501', 'CICI (CCCC)', 'SELLING', '1,175,000').replace('<td>03 Aug 2026</td>', '<td></td>');
+  const html = `<table>${banner('OFFICE: Brighton Contoh Raya, Bekasi - (CTH)')}${banner('LISTING/SELLING')}${th(WRITTEN_HEAD)}${noReal}
+<tr><td colspan="15">Grand Total</td><td>100.00 %</td><td>50,000,000</td><td>50.00%</td><td>1,175,000</td><td>2.50%</td></tr></table>`;
+  const r = parseSectioned(html);
+  assert.equal(r.sections[0].rows.length, 1);
+  assert.equal(r.sections[0].rows[0].PA, 'CICI (CCCC)');
+  assert.equal(r.fileTotalCommission, 1175000);
+});
+
 test('rincian per PA & tim BM', () => {
   const per = parsePerPa(`<table>${th(['No', 'Nama', 'Kantor', 'Properti', 'Tipe', 'Komisi (Rp.)', 'Komisi (%)', 'KOOR (Rp.)', 'KOOR (%)'])}
     ${td(['1', 'ANI (AAAA)', 'Brighton Contoh', 'JL A', 'SELLING', '1000', '50', '0', '0'])}
