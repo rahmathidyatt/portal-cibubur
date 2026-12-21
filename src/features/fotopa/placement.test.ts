@@ -45,3 +45,21 @@ test('outputName', () => {
   assert.equal(outputName('Pak Ade.jpg'), 'Pak Ade-PA.png');
   assert.equal(outputName('.png'), 'foto-PA.png');
 });
+
+test('foto yang latarnya sudah transparan tidak dihapus ulang', async () => {
+  const { existingAlphaMask } = await import('./placement');
+  const w = 10;
+  const h = 10;
+  const px = (fn: (x: number, y: number) => number) => {
+    const a = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a[(y * w + x) * 4 + 3] = fn(x, y);
+    return a;
+  };
+  // Orang di tengah, tepi transparan → alpha dipakai apa adanya (termasuk tepi halus).
+  const cut = existingAlphaMask(px((x, y) => (x > 2 && x < 7 && y > 2 ? (x === 3 ? 120 : 255) : 0)), w, h);
+  assert.ok(cut);
+  assert.equal(cut![5 * w + 3], 120);
+  assert.equal(cut![0], 0);
+  // Foto biasa (tidak transparan) → null, latar dihapus AI seperti biasa.
+  assert.equal(existingAlphaMask(px(() => 255), w, h), null);
+});

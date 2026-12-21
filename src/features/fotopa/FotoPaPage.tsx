@@ -22,6 +22,7 @@ import {
   MAX_BYTES,
   TEMPLATE_COLOR,
   TEMPLATE_SIZE,
+  existingAlphaMask,
   maskBounds,
   outputName,
   placeByBody,
@@ -405,8 +406,11 @@ export const FotoPaPage: React.FC = () => {
           const img = await loadImage(next.file);
           const work = toWorkCanvas(img);
           URL.revokeObjectURL(img.src);
-          const [mask, face] = await Promise.all([segmentPerson(work), detectFace(work)]);
-          const cutout = applyMask(work, mask);
+          // Latar sudah dihapus (gambar transparan): pakai apa adanya, tidak dihapus ulang oleh AI.
+          const px = work.getContext('2d')!.getImageData(0, 0, work.width, work.height).data;
+          const ready = existingAlphaMask(px, work.width, work.height);
+          const [mask, face] = await Promise.all([ready ?? segmentPerson(work), detectFace(work)]);
+          const cutout = ready ? work : applyMask(work, mask);
           let auto: Placement;
           let faceFound = false;
           if (face) {
@@ -488,7 +492,7 @@ export const FotoPaPage: React.FC = () => {
         <p className="text-xs text-slate-500">Operasional</p>
         <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-slate-950">Foto PA</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Hapus latar foto, ganti dengan latar kuning Brighton, lalu rapikan dengan garis bantu. Hasil PNG maksimal 5 MB.
+          Hapus latar foto, ganti dengan latar kuning Brighton, lalu rapikan dengan garis bantu. Foto yang latarnya sudah transparan dipakai apa adanya tanpa dihapus ulang. Hasil PNG maksimal 5 MB.
         </p>
 
         <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">

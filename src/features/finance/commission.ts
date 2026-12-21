@@ -43,9 +43,42 @@ export function calcCommission(i: CommissionInput): CommissionResult {
   return { commission, perPl, plTotal: exact(perPl * i.plCount), plTotalPct, selling, sharePct: plTotalPct + i.sellingPct };
 }
 
-/** "1.000.000.000" / "1,5" → angka (titik = pemisah ribuan, koma = desimal). */
+/**
+ * Angka dari teks, format Indonesia maupun Inggris: "1.000.000.000", "2,5", "4,736,605.00", "4.736.605,00".
+ * Bila ada titik & koma, yang paling belakang adalah desimal. Satu pemisah diikuti tepat 3 angka = ribuan.
+ */
 export function parseIdNumber(text: string): number {
-  const t = text.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.');
+  let t = text.replace(/[^\d,.-]/g, '');
+  const lastDot = t.lastIndexOf('.');
+  const lastComma = t.lastIndexOf(',');
+  if (lastDot >= 0 && lastComma >= 0) {
+    const dec = lastDot > lastComma ? '.' : ',';
+    const thousands = dec === '.' ? ',' : '.';
+    t = t.split(thousands).join('').replace(dec, '.');
+  } else {
+    const sep = lastDot >= 0 ? '.' : lastComma >= 0 ? ',' : '';
+    if (sep) {
+      const parts = t.split(sep);
+      const thousands = parts.length > 2 || (parts[1].length === 3 && parts[0].length > 0 && parts[0] !== '0');
+      t = thousands ? parts.join('') : parts.join('.');
+    }
+  }
   const n = Number(t);
   return Number.isFinite(n) ? n : 0;
+}
+
+/** Kalkulator KPR (hitung mundur): komisi yang ditransfer → komisi sebelum potongan → plafond KPR. */
+export interface KprResult {
+  /** Komisi sebelum potongan = ditransfer ÷ (100% − potongan). */
+  gross: number;
+  /** Nilai potongan (rupiah). */
+  cut: number;
+  /** Plafond KPR = komisi sebelum potongan ÷ % komisi. */
+  plafond: number;
+}
+
+export function calcKpr(net: number, cutPct: number, commissionPct: number): KprResult {
+  const keep = 1 - cutPct / 100;
+  const gross = keep > 0 ? exact(net / keep) : 0;
+  return { gross, cut: exact(gross - net), plafond: commissionPct > 0 ? exact(gross / (commissionPct / 100)) : 0 };
 }

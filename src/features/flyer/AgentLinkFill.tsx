@@ -3,8 +3,14 @@ import { Link2, Loader2 } from 'lucide-react';
 import { useAdmin } from '../../hooks/useAdmin';
 import { fetchAgentProfile, isAgentLink, type AgentProfile } from './agentProfile';
 
-/** Kotak "Link profil agen" + tombol Isi otomatis (dipakai Flyer Agen & Surat Layanan). */
-export const AgentLinkFill: React.FC<{ onFill: (p: AgentProfile) => Promise<void> | void }> = ({ onFill }) => {
+/** "https://www.brighton.co.id/nama/" → "brighton.co.id/nama" (alamat web yang ditulis di stiker). */
+export function shortAgentLink(raw: string): string {
+  const u = new URL(raw.trim().startsWith('http') ? raw.trim() : `https://${raw.trim()}`);
+  return `brighton.co.id${u.pathname.replace(/\/+$/, '')}`;
+}
+
+/** Kotak "Link profil agen" + tombol Isi otomatis (dipakai Flyer Agen, Surat Layanan & Stiker Nama). */
+export const AgentLinkFill: React.FC<{ onFill: (p: AgentProfile, link: string) => Promise<void> | void }> = ({ onFill }) => {
   const { auth } = useAdmin();
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
@@ -15,7 +21,7 @@ export const AgentLinkFill: React.FC<{ onFill: (p: AgentProfile) => Promise<void
     setMsg(null);
     try {
       const p = await fetchAgentProfile(url, auth);
-      await onFill(p);
+      await onFill(p, shortAgentLink(url));
       const missing = [!p.photo && 'foto', !p.qr && 'barcode', !p.phone && 'nomor HP'].filter(Boolean);
       setMsg({
         ok: true,

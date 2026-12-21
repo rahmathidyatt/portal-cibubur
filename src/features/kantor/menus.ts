@@ -35,7 +35,8 @@ export const DESK_MENUS: DeskMenu[] = [
   { id: 'ultah', short: 'Ulang Tahun', full: 'Ulang tahun agen', group: 'Konten portal', prop: 'cake' },
   { id: 'epigram', short: 'Epigram', full: 'Epigram (ajari bot & pertanyaan baru)', group: 'Konten portal', prop: 'sio' },
   { id: 'finance', short: 'Laporan', full: 'Finance: Laporan (Laporan WS bulanan)', group: 'Finance', prop: 'calc' },
-  { id: 'finance-kalkulator', short: 'Kalkulator', full: 'Finance: Kalkulator (komisi, Project Leader & selling)', group: 'Finance', prop: 'calc' }
+  { id: 'finance-kalkulator', short: 'Kalkulator', full: 'Finance: Kalkulator (komisi, Project Leader & selling)', group: 'Finance', prop: 'calc' },
+  { id: 'finance-kpr', short: 'KPR', full: 'Finance: Kalkulator KPR (komisi ditransfer → plafond)', group: 'Finance', prop: 'calc' }
 ];
 
 export const MENU_BY_ID: Record<string, DeskMenu> = Object.fromEntries(DESK_MENUS.map((m) => [m.id, m]));
@@ -73,7 +74,8 @@ export const ROUTE_TO_DESK: Partial<Record<PortalRoute, string>> = {
   'staf-ulang-tahun': 'ultah',
   'staf-minbur': 'epigram',
   'staf-finance-laporan': 'finance',
-  'staf-finance-kalkulator': 'finance-kalkulator'
+  'staf-finance-kalkulator': 'finance-kalkulator',
+  'staf-finance-kpr': 'finance-kpr'
 };
 
 export function deskForRoute(route: string | null | undefined): string | null {

@@ -99,3 +99,29 @@ export function outputName(original: string): string {
   const base = original.replace(/\.[^.]+$/, '').trim() || 'foto';
   return `${base}-PA.png`;
 }
+
+/**
+ * Foto yang latarnya sudah dihapus (PNG/WebP transparan): kembalikan alpha-nya sebagai mask agar
+ * latar tidak dihapus ulang (penghapusan ulang mengikis garis tepi). null = foto berlatar biasa.
+ * Dianggap transparan bila minimal 30% piksel tepi gambar hampir tembus pandang.
+ */
+export function existingAlphaMask(rgba: Uint8ClampedArray, width: number, height: number): Uint8Array | null {
+  let edge = 0;
+  let clear = 0;
+  const check = (x: number, y: number) => {
+    edge++;
+    if (rgba[(y * width + x) * 4 + 3] < 16) clear++;
+  };
+  for (let x = 0; x < width; x++) {
+    check(x, 0);
+    check(x, height - 1);
+  }
+  for (let y = 1; y < height - 1; y++) {
+    check(0, y);
+    check(width - 1, y);
+  }
+  if (edge === 0 || clear / edge < 0.3) return null;
+  const mask = new Uint8Array(width * height);
+  for (let i = 0; i < mask.length; i++) mask[i] = rgba[i * 4 + 3];
+  return mask;
+}

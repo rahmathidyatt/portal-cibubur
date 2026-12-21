@@ -231,9 +231,10 @@ export function buildOffice(): OfficeMap {
   put(m, 'plant', 1, 26);
   put(m, 'plant', 8, 26);
   // Finance
-  zone(m, 'Finance', 17, 16, 10, 6);
+  zone(m, 'Finance', 17, 16, 10, 9);
   desk(m, 'finance', 18, 19);
   desk(m, 'finance-kalkulator', 23, 19);
+  desk(m, 'finance-kpr', 18, 23);
   put(m, 'cabinet', 25, 25);
   put(m, 'cabinet', 26, 25);
   put(m, 'plant', 17, 26);

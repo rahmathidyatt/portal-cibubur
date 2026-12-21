@@ -63,6 +63,7 @@ const BannerUnitPage = lazy(() => import('./features/banner/BannerUnitPage').the
 const CommissionCalculatorPage = lazy(() =>
   import('./features/finance/CommissionCalculatorPage').then((m) => ({ default: m.CommissionCalculatorPage }))
 );
+const KprCalculatorPage = lazy(() => import('./features/finance/KprCalculatorPage').then((m) => ({ default: m.KprCalculatorPage })));
 const FinanceReportPage = lazy(() => import('./features/finance/FinanceReportPage').then((m) => ({ default: m.FinanceReportPage })));
 const LaporanBannerPage = lazy(() => import('./features/banner/LaporanBannerPage').then((m) => ({ default: m.LaporanBannerPage })));
 const FlyerAgenPage = lazy(() => import('./features/flyer/FlyerAgenPage').then((m) => ({ default: m.FlyerAgenPage })));
@@ -552,6 +553,8 @@ function StaffPage({ route }: { route: PortalRoute }) {
       return <FinanceReportPage />;
     case 'staf-finance-kalkulator':
       return <CommissionCalculatorPage />;
+    case 'staf-finance-kpr':
+      return <KprCalculatorPage />;
     case 'staf-kantor':
       return <KantorPage />;
     case 'staf-kelola-staf':

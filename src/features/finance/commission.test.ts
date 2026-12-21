@@ -13,3 +13,16 @@ test('komisi 2,5% dari 1 M dibagi 1 PL & 2 PL', () => {
   assert.equal(parseIdNumber('1.000.000.000'), 1_000_000_000);
   assert.equal(parseIdNumber('2,5'), 2.5);
 });
+
+test('kalkulator KPR hitung mundur (contoh BCA)', async () => {
+  const { calcKpr } = await import('./commission');
+  assert.equal(parseIdNumber('4,736,605.00'), 4_736_605);
+  assert.equal(parseIdNumber('4.736.605,00'), 4_736_605);
+  assert.equal(parseIdNumber('4.736.605'), 4_736_605);
+  assert.equal(parseIdNumber('1'), 1);
+  assert.equal(parseIdNumber('0,5'), 0.5);
+  const r = calcKpr(4_736_605, 2, 1);
+  assert.equal(r.gross, 4_833_270.408163);
+  assert.equal(r.cut, 96_665.408163);
+  assert.equal(r.plafond, 483_327_040.8163);
+});

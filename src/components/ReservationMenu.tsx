@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Calendar, Users, CalendarRange, Receipt, TrendingUp, Music, Cake, GraduationCap, Flag, MessageCircle, ClipboardCheck, Trophy, Gift, FileSearch, CalendarClock, ScanLine, Sparkles, ImagePlus, Tag, Building2, UserCog, Mail, LayoutTemplate, FileSpreadsheet, Calculator, Inbox, Percent } from 'lucide-react';
+import { ChevronDown, Calendar, Users, CalendarRange, Receipt, TrendingUp, Music, Cake, GraduationCap, Flag, MessageCircle, ClipboardCheck, Trophy, Gift, FileSearch, CalendarClock, ScanLine, Sparkles, ImagePlus, Tag, Building2, UserCog, Mail, LayoutTemplate, FileSpreadsheet, Calculator, Inbox, Percent, Landmark } from 'lucide-react';
 import type { PortalRoute } from '../hooks/useHashRoute';
 
 import { FEATURES } from '../data/features';
@@ -257,6 +257,14 @@ export const STAFF_LINKS = [
     label: 'Kalkulator',
     hint: 'Komisi, Project Leader & selling',
     Icon: Percent
+  },
+  {
+    group: 'Finance',
+    href: '#staf-finance-kpr',
+    route: 'staf-finance-kpr' as PortalRoute,
+    label: 'Kalkulator KPR',
+    hint: 'Komisi ditransfer → plafond KPR',
+    Icon: Landmark
   },
 
   {
