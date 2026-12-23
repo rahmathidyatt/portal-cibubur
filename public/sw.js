@@ -2,8 +2,14 @@
  * - Halaman: jaringan dulu, cadangan dari cache bila offline.
  * - Aset build (/assets/*, ikon, font): cache dulu (nama file sudah ber-hash).
  * - Supabase, lagu (mp3) dan permintaan non-GET tidak disentuh.
+ * - Respons HTML untuk alamat aset (halaman cadangan saat file belum ada, mis. ketika deploy baru
+ *   sedang berjalan) tidak pernah disimpan, agar portal tidak macet berlayar putih.
+ * v2: membuang cache v1 yang mungkin sudah berisi respons HTML keliru untuk file aset.
  */
-const CACHE = 'portal-cibubur-v1';
+const CACHE = 'portal-cibubur-v2';
+
+/** Aset sah: bukan halaman HTML (Cloudflare mengirim index.html untuk file yang tidak ada). */
+const isAsset = (res) => res.ok && !(res.headers.get('content-type') || '').includes('text/html');
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -43,9 +49,9 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.match(req).then(
         (hit) =>
-          hit ||
+          (hit && isAsset(hit) ? hit : null) ||
           fetch(req).then((res) => {
-            if (res.ok) {
+            if (isAsset(res)) {
               const copy = res.clone();
               caches.open(CACHE).then((c) => c.put(req, copy));
             }

@@ -7,9 +7,11 @@
   Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=()
   Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.open-meteo.com https://api.myquran.com https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://storage.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
 
-# Aset build ber-hash: aman di-cache lama.
+# Aset build: selalu dicek ulang ke server (cepat lewat ETag; service worker tetap menyimpan salinannya).
+# Tidak memakai "immutable": file yang belum tersedia dijawab dengan halaman HTML cadangan, dan header lama
+# membuat jawaban keliru itu tersimpan setahun di browser & CDN (penyebab layar putih 23 Des 2026).
 /assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=0, must-revalidate
 
 /jingles/*
   Cache-Control: public, max-age=604800
