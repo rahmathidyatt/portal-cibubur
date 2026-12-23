@@ -24,7 +24,8 @@ import {
  */
 export interface ScheduleStore {
   /** Jadwal terbit untuk bulan tertentu (null bila belum ada). */
-  getSchedule(year: number, month: number): Promise<PublishedSchedule | null>;
+  /** auth (admin) = jadwal kantornya sendiri; tanpa auth = jadwal kantor utama untuk pengunjung. */
+  getSchedule(year: number, month: number, auth?: AdminAuth): Promise<PublishedSchedule | null>;
   /** Daftar bulan yang sudah terbit, terbaru dulu. */
   listSchedules(): Promise<{ id: string; year: number; month: number; requestDeadline: string }[]>;
   publish(data: ScheduleData, requestDeadline: string, auth: AdminAuth): Promise<void>;
@@ -190,10 +191,11 @@ function translate(err: unknown): never {
 function createSupabaseStore(config: SupabaseConfig): ScheduleStore {
   const cols = 'id,year,month,data,request_deadline,published_at,updated_at';
   return {
-    async getSchedule(year, month) {
+    async getSchedule(year, month, auth) {
       const res = await supabaseFetch(
         config,
-        `rest/v1/floortime_schedules?select=${cols}&year=eq.${year}&month=eq.${month}&limit=1`
+        `rest/v1/floortime_schedules?select=${cols}&year=eq.${year}&month=eq.${month}&limit=1`,
+        { accessToken: auth?.isAdmin ? auth.accessToken : undefined }
       );
       const rows = (await res.json()) as ScheduleRow[];
       return rows[0] ? toSchedule(rows[0]) : null;

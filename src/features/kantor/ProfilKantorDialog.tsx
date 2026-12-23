@@ -97,7 +97,7 @@ export const ProfilKantorDialog: React.FC<{ open: boolean; onClose: () => void }
             maxLength={24}
             value={form.display_name ?? ''}
             onChange={(e) => setForm({ ...form, display_name: e.target.value })}
-            placeholder="mis. Rahmat"
+            placeholder="mis. Brigita"
           />
         </label>
         <label className="block text-xs font-semibold text-slate-700">

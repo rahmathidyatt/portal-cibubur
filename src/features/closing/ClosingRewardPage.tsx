@@ -51,7 +51,7 @@ export const ClosingRewardPage: React.FC = () => {
 
   const load = useCallback(async () => {
     try {
-      const [c, r] = await Promise.all([getClosingStore().list(), getRewardStore().list(auth)]);
+      const [c, r] = await Promise.all([getClosingStore().list(undefined, auth), getRewardStore().list(auth)]);
       setClosings(c);
       setClaims(r);
     } catch (err) {

@@ -13,7 +13,7 @@ const BAND_Y = 980; // pita putih bawah
 const LEFT_X = 80;
 const LEFT_W = 1670; // lebar kolom kiri (nama, nomor, alamat web)
 const RIGHT_CX = 2119; // tengah kolom kanan (logo, unit, award)
-/** Patokan nama dari template: nama pendek (AYU) dan nama panjang satu baris penuh (SINTA FLORENCE). */
+/** Patokan nama dari template: nama pendek (3 huruf) dan nama panjang dua kata yang memenuhi satu baris. */
 const NAME_MAX = { size: 277, baseline: 434 };
 const NAME_LONG = { size: 187, baseline: 406 };
 const PHONE = { size: 192, baseline: 629 };
@@ -58,8 +58,8 @@ function fitSize(ctx: CanvasRenderingContext2D, text: string, weight: number, ma
 }
 
 /**
- * Nama: dua patokan dari template alat branding. Nama pendek (mis. AYU) memakai huruf besar NAME_MAX dengan garis dasar lebih rendah;
- * nama panjang (mis. SINTA FLORENCE) mengecil sampai muat satu baris, garis dasarnya ikut naik ke patokan NAME_LONG.
+ * Nama: dua patokan dari template alat branding. Nama pendek (mis. BRIGITA) memakai huruf besar NAME_MAX dengan garis dasar lebih rendah;
+ * nama panjang (mis. BRIGITA ANASTASIA PUTRI) mengecil sampai muat satu baris, garis dasarnya ikut naik ke patokan NAME_LONG.
  */
 export function nameLayout(size: number): { size: number; baseline: number } {
   const t = Math.max(0, Math.min(1, (size - NAME_LONG.size) / (NAME_MAX.size - NAME_LONG.size)));

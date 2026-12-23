@@ -8,7 +8,7 @@ export interface StikerData {
   unit: string;
 }
 
-/** "ADOLF (WIID)" → "ADOLF": nama di stiker tanpa kode agen, huruf kapital. */
+/** "BRIGITA (BRIG)" → "BRIGITA": nama di stiker tanpa kode agen, huruf kapital. */
 export function stikerName(profileName: string): string {
   return profileName
     .replace(/\s*\([^)]*\)\s*/g, ' ')
@@ -17,7 +17,7 @@ export function stikerName(profileName: string): string {
     .toUpperCase();
 }
 
-/** "089782162 67" / "6289782162 67" → "0897 8216 267" (kelompok 4-4-sisa). */
+/** "081234567 890" / "6281234567890" → "0812 3456 7890" (kelompok 4-4-sisa). */
 export function stikerPhone(raw: string): string {
   let d = raw.replace(/\D/g, '');
   if (d.startsWith('62')) d = `0${d.slice(2)}`;
@@ -25,5 +25,5 @@ export function stikerPhone(raw: string): string {
   return [d.slice(0, 4), d.slice(4, 8), d.slice(8)].filter(Boolean).join(' ');
 }
 
-/** Nama file: stiker_SINTA_FLORENCE.png */
+/** Nama file: stiker_BRIGITA.png */
 export const stikerFileName = (name: string) => `stiker_${(name.trim() || 'agen').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '')}.png`;

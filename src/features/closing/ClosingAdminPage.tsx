@@ -67,7 +67,7 @@ export const ClosingAdminPage: React.FC = () => {
     try {
       // Flyer lebih dari 12 bulan dihapus otomatis untuk melegakan penyimpanan; data closing tetap.
       await store.purgeFlyers(flyerCutoff(todayInJakarta()), auth).catch(() => 0);
-      setAll(await store.list());
+      setAll(await store.list(undefined, auth));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat data closing.');
       setAll([]);

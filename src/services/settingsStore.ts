@@ -108,3 +108,38 @@ export async function saveDisplaySettings(value: DisplaySettings, auth: AdminAut
   }
   window.dispatchEvent(new Event(DISPLAY_CHANGED));
 }
+
+/* ------------------------------------------------ Bright Day: Admin In Charge */
+
+const BRIGHT_DAY_ADMIN_KEY = 'bright_day_admin';
+const BRIGHT_DAY_ADMIN_LOCAL = 'portal-cibubur:bright-day-admin';
+
+/** Nama Admin In Charge tersimpan untuk kantor ini ('' bila belum pernah diisi). */
+export async function getBrightDayAdmin(auth: AdminAuth): Promise<string> {
+  const config = getSupabaseConfig();
+  if (!config) return readLocal<string>(BRIGHT_DAY_ADMIN_LOCAL, '');
+  try {
+    const res = await supabaseFetch(config, `rest/v1/portal_settings?key=eq.${BRIGHT_DAY_ADMIN_KEY}&select=value`, { accessToken: auth.accessToken });
+    const rows = (await res.json()) as { value: { name?: string } }[];
+    return String(rows[0]?.value?.name ?? '').trim();
+  } catch {
+    return '';
+  }
+}
+
+/** Simpan nama Admin In Charge kantor ini; dipakai otomatis di laporan Bright Day berikutnya. */
+export async function saveBrightDayAdmin(name: string, auth: AdminAuth): Promise<void> {
+  if (!auth.isAdmin) return;
+  const value = name.trim().slice(0, 80);
+  const config = getSupabaseConfig();
+  if (!config) {
+    writeLocal(BRIGHT_DAY_ADMIN_LOCAL, value);
+    return;
+  }
+  await supabaseFetch(config, 'rest/v1/portal_settings?on_conflict=office,key', {
+    method: 'POST',
+    accessToken: auth.accessToken,
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ key: BRIGHT_DAY_ADMIN_KEY, value: { name: value }, updated_at: new Date().toISOString() })
+  });
+}

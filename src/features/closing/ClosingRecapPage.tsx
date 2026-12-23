@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ExportButtons } from '../../components/ExportButtons';
 import { todayInJakarta } from '../../utils/schedule';
+import { useAdmin } from '../../hooks/useAdmin';
 import { CLOSING_TYPES, type Closing } from './closing';
 import { getClosingStore } from './closingStore';
 import { closingRecapSheets, closingYears, computeStats } from './closingStats';
@@ -12,13 +13,14 @@ const card = 'rounded-2xl bg-white p-5 ring-1 ring-slate-200';
 export const ClosingRecapPage: React.FC = () => {
   const [all, setAll] = useState<Closing[] | null>(null);
   const [year, setYear] = useState<string>(todayInJakarta().slice(0, 4));
+  const { auth } = useAdmin();
 
   useEffect(() => {
     getClosingStore()
-      .list()
+      .list(undefined, auth)
       .then(setAll)
       .catch(() => setAll([]));
-  }, []);
+  }, [auth]);
 
   const years = useMemo(() => {
     const ys = closingYears(all ?? []);

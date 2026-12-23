@@ -149,11 +149,11 @@ export const StikerNamaPage: React.FC = () => {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block text-xs font-semibold text-slate-700 sm:col-span-2">
                   Nama di stiker
-                  <input className={input} value={data.name} onChange={set('name')} placeholder="mis. SINTA FLORENCE" />
+                  <input className={input} value={data.name} onChange={set('name')} placeholder="mis. BRIGITA" />
                 </label>
                 <label className="block text-xs font-semibold text-slate-700">
                   Nomor HP
-                  <input className={input} value={data.phone} onChange={set('phone')} inputMode="tel" placeholder="mis. 0897 8216 267" />
+                  <input className={input} value={data.phone} onChange={set('phone')} inputMode="tel" placeholder="mis. 0812 3456 7890" />
                 </label>
                 <label className="block text-xs font-semibold text-slate-700">
                   Bisnis unit

@@ -53,3 +53,19 @@ export function submittedLabel(timestamp: string): string {
   const t = /(\d{1,2}):(\d{2})/.exec(timestamp.split(' ').slice(1).join(' '));
   return t ? `${testDateLabel(timestamp)}, ${t[1].padStart(2, '0')}.${t[2]}` : testDateLabel(timestamp);
 }
+
+/** "23/12/2026 10:06:34" → "2026-12-23" (null bila tidak terbaca). */
+export function testDateIso(timestamp: string): string | null {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(timestamp.trim());
+  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : null;
+}
+
+/** Usia (tahun penuh) pada tanggal tes dari tanggal lahir "YYYY-MM-DD"; '' bila tidak valid. */
+export function ageAt(birthIso: string, onIso: string | null): string {
+  const b = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthIso);
+  const o = onIso ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(onIso) : null;
+  if (!b || !o) return '';
+  let age = Number(o[1]) - Number(b[1]);
+  if (Number(o[2]) < Number(b[2]) || (o[2] === b[2] && Number(o[3]) < Number(b[3]))) age--;
+  return age >= 0 && age < 130 ? String(age) : '';
+}

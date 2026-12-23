@@ -21,6 +21,7 @@ import {
 } from './brightDay';
 import { getBrightDayStore } from './brightDayStore';
 import { useMyOffice } from '../office/officeStore';
+import { getBrightDayAdmin, saveBrightDayAdmin } from '../../services/settingsStore';
 
 const input =
   'w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400';
@@ -108,8 +109,24 @@ export const BrightDayPage: React.FC = () => {
     setDirty(true);
   };
 
+  // Admin In Charge: diketik sekali, lalu dipakai otomatis di laporan berikutnya (bisa diganti kapan saja).
+  const [savedAdmin, setSavedAdmin] = useState('');
+  useEffect(() => {
+    let alive = true;
+    void getBrightDayAdmin(auth).then((n) => alive && setSavedAdmin(n));
+    return () => {
+      alive = false;
+    };
+  }, [auth]);
+  const rememberAdmin = (name: string) => {
+    const n = name.trim();
+    if (!n || n === savedAdmin) return;
+    setSavedAdmin(n);
+    void saveBrightDayAdmin(n, auth).catch(() => undefined);
+  };
+
   const startNew = () => {
-    setDraft(newReport(randomId(), new Date().toISOString()));
+    setDraft(newReport(randomId(), new Date().toISOString(), savedAdmin));
     setDirty(false);
     setPreview('');
   };
@@ -130,6 +147,7 @@ export const BrightDayPage: React.FC = () => {
       );
       setDraft(saved);
       setDirty(false);
+      rememberAdmin(saved.adminInCharge);
       await load();
       toast(`Laporan disimpan. Terhapus otomatis ${formatWib(expiresAt(saved.createdAt))}.`);
       return saved;
@@ -151,6 +169,7 @@ export const BrightDayPage: React.FC = () => {
     setBusy('pdf');
     try {
       const final = { ...draft, location: draft.location?.trim() || officeName };
+      rememberAdmin(draft.adminInCharge);
       const urls = await Promise.all(draft.photos.map((p) => photoUrls[p.id] ?? store.photoDataUrl(p, auth)));
       const { buildBrightDayPdf } = await import('./brightDayPdf');
       downloadBytes(await buildBrightDayPdf(final, urls), pdfFileName(final), 'application/pdf');
@@ -298,8 +317,11 @@ export const BrightDayPage: React.FC = () => {
                       className={`${input} mt-1`}
                       value={draft.adminInCharge}
                       onChange={(e) => update({ adminInCharge: e.target.value })}
+                      placeholder="Nama admin"
+                      maxLength={80}
                       aria-label="Admin In Charge"
                     />
+                    <span className="mt-1 block font-normal text-slate-500">Tersimpan untuk laporan berikutnya saat laporan disimpan atau diunduh.</span>
                   </label>
                   <label className="text-xs font-semibold text-slate-700">
                     Host

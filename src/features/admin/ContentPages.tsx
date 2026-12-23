@@ -506,7 +506,7 @@ const BirthdayManager: React.FC = () => {
         <label className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-stone-50 p-5 text-center cursor-pointer hover:border-amber-400">
           <ImagePlus className="w-5 h-5 text-slate-500" aria-hidden="true" />
           <span className="text-sm font-semibold text-slate-800">Unggah foto agen (bisa banyak)</span>
-          <span className="text-xs text-slate-500">Nama file memuat kode agen, mis. SINTA-IZOU.jpg</span>
+          <span className="text-xs text-slate-500">Nama file memuat kode agen, mis. BRIGITA-BRIG.jpg</span>
           <input
             type="file"
             accept="image/*"

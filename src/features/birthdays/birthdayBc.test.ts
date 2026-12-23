@@ -17,10 +17,10 @@ test('bcCaption English dengan hashtag', () => {
 });
 
 test('matchPhotoFiles mencocokkan kode di nama file', () => {
-  const r = matchPhotoFiles(['alatbranding-SINTA--IZOU--front.jpg', 'otfc.png', 'foto suzan.jpg', 'IZOU-2.jpg'], ['IZOU', 'OTFC', 'ABCD']);
-  assert.equal(r.matched.get('IZOU'), 0);
+  const r = matchPhotoFiles(['alatbranding-BRIGITA--BRIG--front.jpg', 'otfc.png', 'foto suzan.jpg', 'BRIG-2.jpg'], ['BRIG', 'OTFC', 'ABCD']);
+  assert.equal(r.matched.get('BRIG'), 0);
   assert.equal(r.matched.get('OTFC'), 1);
-  assert.deepEqual(r.unmatched, [2, 3]); // IZOU sudah terpakai file pertama
+  assert.deepEqual(r.unmatched, [2, 3]); // BRIG sudah terpakai file pertama
 });
 
 test('photosToDelete: simpan bulan ini & bulan depan', () => {

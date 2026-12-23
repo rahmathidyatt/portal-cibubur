@@ -27,5 +27,5 @@ test('posisi sesuai contoh PDF', () => {
 test('ratioMismatch & nama file', () => {
   assert.equal(ratioMismatch(2576, 1176), false);
   assert.equal(ratioMismatch(1000, 1000), true);
-  assert.equal(stikerPdfName('alatbranding-SINTA.jpg'), 'Stiker-alatbranding-SINTA.pdf');
+  assert.equal(stikerPdfName('alatbranding-BRIGITA.jpg'), 'Stiker-alatbranding-BRIGITA.pdf');
 });

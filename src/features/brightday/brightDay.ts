@@ -4,7 +4,6 @@
  */
 
 export const BRIGHT_DAY_LOCATION = 'Brighton HUB Cibubur';
-export const DEFAULT_ADMIN_IN_CHARGE = 'Rahmat Hidayat';
 /** Laporan disimpan 2 bulan sebagai cadangan (mis. dibuat 11 Des → terhapus 11 Feb), lalu terhapus otomatis. */
 export const RETENTION_MONTHS = 2;
 
@@ -158,7 +157,8 @@ export function defaultChecks(finance: boolean, konsumsi: Konsumsi): Record<stri
   return checks;
 }
 
-export function newReport(id: string, nowIso: string): BrightDayReport {
+/** Laporan baru; adminInCharge = nama Admin In Charge tersimpan untuk kantor ini (kosong bila belum pernah diisi). */
+export function newReport(id: string, nowIso: string, adminInCharge = ''): BrightDayReport {
   return {
     id,
     createdAt: nowIso,
@@ -166,7 +166,7 @@ export function newReport(id: string, nowIso: string): BrightDayReport {
     speaker: '',
     eventDate: '',
     eventTime: '',
-    adminInCharge: DEFAULT_ADMIN_IN_CHARGE,
+    adminInCharge,
     finance: true,
     konsumsi: 'a',
     checks: defaultChecks(true, 'a'),

@@ -102,7 +102,7 @@ export function parseRecapFile(sheets: GridSheet[]): RecapFile {
   return { sessions, rows };
 }
 
-/** "AYU (HAYP)" → { name: "AYU", code: "HAYP" }. */
+/** "BRIGITA (BRIG)" → { name: "BRIGITA", code: "BRIG" }. */
 export function splitAgentName(full: string): { name: string; code: string } {
   const m = full.trim().match(/^(.*?)\s*\(([^)]*)\)\s*$/);
   return m ? { name: m[1].trim(), code: clean(m[2]) } : { name: full.trim(), code: '' };

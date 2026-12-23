@@ -56,3 +56,12 @@ test('daftar hadir: hari & tanggal', () => {
   assert.equal(attendanceDateLine('2026-11-02'), '(SENIN, 2 NOVEMBER 2026)');
   assert.equal(attendanceFileName('pa', '2026-09-16'), 'Daftar Hadir PA Bright Day - 16 September 2026.pdf');
 });
+
+test('laporan baru memakai nama Admin In Charge tersimpan & lokasi bisa diganti', async () => {
+  const { newReport, locationOf, pdfFileName } = await import('./brightDay');
+  assert.equal(newReport('a', '2026-12-01T00:00:00Z').adminInCharge, '');
+  assert.equal(newReport('a', '2026-12-01T00:00:00Z', 'Brigita').adminInCharge, 'Brigita');
+  assert.equal(locationOf({ location: ' Brighton HUB Harapan Indah ' }), 'Brighton HUB Harapan Indah');
+  assert.equal(locationOf({}), 'Brighton HUB Cibubur');
+  assert.match(pdfFileName({ eventDate: '', location: 'Brighton HUB Harapan Indah' }), /Brighton HUB Harapan Indah\.pdf$/);
+});

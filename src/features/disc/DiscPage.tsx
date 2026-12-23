@@ -3,7 +3,7 @@ import { Download, Loader2, Search } from 'lucide-react';
 import { useAdmin } from '../../hooks/useAdmin';
 import { parseAnswers, scoreDisc } from './discCalc';
 import { discPdf, renderDisc } from './discRender';
-import { searchDisc, submittedLabel, testDateLabel, type DiscRow } from './discStore';
+import { ageAt, searchDisc, submittedLabel, testDateIso, testDateLabel, type DiscRow } from './discStore';
 
 const card = 'rounded-2xl bg-white p-5 ring-1 ring-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)]';
 const input =
@@ -35,7 +35,7 @@ export const DiscPage: React.FC = () => {
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<DiscRow[] | null>(null);
   const [picked, setPicked] = useState<DiscRow | null>(null);
-  const [age, setAge] = useState('');
+  const [birth, setBirth] = useState('');
   const [gender, setGender] = useState('');
   const [searching, setSearching] = useState(false);
   const [busy, setBusy] = useState<'pdf' | 'png' | null>(null);
@@ -43,9 +43,11 @@ export const DiscPage: React.FC = () => {
   const [preview, setPreview] = useState<string | null>(null);
 
   const answers = useMemo(() => (picked ? parseAnswers(picked.answers) : null), [picked]);
+  // Usia dihitung otomatis dari tanggal lahir, pada tanggal tes.
+  const age = picked ? ageAt(birth, testDateIso(picked.timestamp)) : '';
   const sheet = useMemo(() => {
     if (!picked || !answers) return null;
-    return { name: picked.name.trim().toUpperCase(), age: age.trim(), gender, testDate: testDateLabel(picked.timestamp), result: scoreDisc(answers) };
+    return { name: picked.name.trim().toUpperCase(), age, gender, testDate: testDateLabel(picked.timestamp), result: scoreDisc(answers) };
   }, [picked, answers, age, gender]);
 
   useEffect(() => {
@@ -110,7 +112,7 @@ export const DiscPage: React.FC = () => {
                 <label className="block">
                   <span className={labelCls}>Nama peserta</span>
                   <div className="flex gap-2">
-                    <input className={input} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="mis. Enrille" />
+                    <input className={input} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="mis. Brigita" />
                     <button type="submit" className={primaryBtn} disabled={searching || query.trim().length < 3}>
                       {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} Cari
                     </button>
@@ -149,8 +151,9 @@ export const DiscPage: React.FC = () => {
               {picked && (
                 <div className="mt-5 grid grid-cols-2 gap-3">
                   <label className="block">
-                    <span className={labelCls}>Usia</span>
-                    <input className={input} inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value.replace(/\D/g, '').slice(0, 3))} placeholder="mis. 40" />
+                    <span className={labelCls}>Tanggal lahir</span>
+                    <input className={input} type="date" value={birth} max={testDateIso(picked.timestamp) ?? undefined} onChange={(e) => setBirth(e.target.value)} />
+                    <span className="mt-1 block text-xs text-slate-500">{age ? `Usia saat tes: ${age} tahun` : 'Usia dihitung otomatis'}</span>
                   </label>
                   <label className="block">
                     <span className={labelCls}>Jenis kelamin</span>

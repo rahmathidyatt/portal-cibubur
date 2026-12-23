@@ -7,7 +7,11 @@ import type { Closing, ClosingFlyer } from './closing';
 /** Data closing: dibaca semua pengunjung (beranda), diubah hanya oleh admin. */
 export interface ClosingStore {
   /** Semua closing, terbaru dulu. Bisa dibatasi satu bulan ("2026-11"). */
-  list(month?: string): Promise<Closing[]>;
+  /**
+   * Admin wajib mengirim auth: tanpa token, server membaca closing kantor utama (untuk beranda pengunjung),
+   * sehingga admin kantor lain akan melihat data Cibubur.
+   */
+  list(month?: string, auth?: AdminAuth): Promise<Closing[]>;
   save(closing: Closing, auth: AdminAuth): Promise<Closing>;
   remove(closing: Closing, auth: AdminAuth): Promise<void>;
   /** Hapus flyer closing yang tanggalnya sebelum `cutoff` (data closing tetap). Mengembalikan jumlah closing. */
@@ -104,14 +108,14 @@ function createSupabaseStore(config: SupabaseConfig): ClosingStore {
   const toClosing = (r: Row): Closing => ({ ...r.data, id: r.id, date: r.closing_date, createdAt: r.created_at });
 
   return {
-    async list(month) {
+    async list(month, auth) {
       let filter = 'order=closing_date.desc,created_at.desc';
       if (month) {
         const [y, m] = month.split('-').map(Number);
         const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
         filter += `&closing_date=gte.${month}-01&closing_date=lt.${next}`;
       }
-      return (await fetchRows(filter)).map(toClosing);
+      return (await fetchRows(filter, auth?.isAdmin ? auth : undefined)).map(toClosing);
     },
     async save(closing, auth) {
       requireAdmin(auth);

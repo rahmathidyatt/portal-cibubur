@@ -16,7 +16,7 @@ function demoOrders(): MessengerOrder[] {
   const base = { email: null, task_other: null, owner_confirmed: 'YA', status_by: null, status_at: null };
   return [
     { ...base, id: 4, submitted_at: new Date(Date.now() - 20 * 60_000).toISOString(), agent: 'Andi (ABCD)', unit: 'WARRIOR', work_date: day(0), address: 'Legenda Wisata Cluster Acropolis Blok A1 No. 5', task: 'Pasang banner', status: 'belum' },
-    { ...base, id: 3, submitted_at: new Date(Date.now() - 3 * 3600_000).toISOString(), agent: 'Sinta (EFGH)', unit: 'CHAMPION', work_date: day(1), address: 'Kota Wisata Cluster Sevilla D3 No. 12', task: 'Pasang banner, Lainnya :', task_other: 'Ambil banner lama', status: 'belum' },
+    { ...base, id: 3, submitted_at: new Date(Date.now() - 3 * 3600_000).toISOString(), agent: 'Brigita (BRIG)', unit: 'CHAMPION', work_date: day(1), address: 'Kota Wisata Cluster Sevilla D3 No. 12', task: 'Pasang banner, Lainnya :', task_other: 'Ambil banner lama', status: 'belum' },
     { ...base, id: 2, submitted_at: new Date(Date.now() - 26 * 3600_000).toISOString(), agent: 'Budi (IJKL)', unit: 'PRIORITY', work_date: day(0), address: 'Citra Gran Cibubur Blok R5 No. 8', task: 'Mengambil/mengirim dokumen/barang transaksi PA', status: 'proses', status_by: 'admin@demo.local', status_at: new Date(Date.now() - 2 * 3600_000).toISOString() },
     { ...base, id: 1, submitted_at: new Date(Date.now() - 3 * 86_400_000).toISOString(), agent: 'Rina (MNOP)', unit: 'MAX', work_date: day(-2), address: 'Raffles Hills Blok K No. 3', task: 'Pasang banner', status: 'selesai', status_by: 'admin@demo.local', status_at: new Date(Date.now() - 2 * 86_400_000).toISOString() }
   ];
