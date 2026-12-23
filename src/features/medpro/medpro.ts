@@ -1,7 +1,20 @@
 import { cellAt, colIndex, fillKind, type GridSheet } from '../../utils/xlsxGrid';
 
-/** Akhiran nomor INVOICE BR kantor ini (pembeda dari kantor Brighton lain). */
+/** Akhiran bawaan nomor INVOICE BR (kantor utama). */
 export const OFFICE_SUFFIX = 'CIBUBUR';
+
+/** "Brighton HUB Harapan Indah" → "HARAPAN INDAH" (akhiran INVOICE BR & judul BC/laporan kantor itu). */
+export function officeSuffixOf(officeName: string | null | undefined): string {
+  const s = (officeName ?? '').replace(/^\s*Brighton\s+(HUB\s+)?/i, '').trim().toUpperCase();
+  return s || OFFICE_SUFFIX;
+}
+
+let currentSuffix = OFFICE_SUFFIX;
+/** Dipanggil halaman Nota Medpro sesuai kantor akun yang login. */
+export function setOfficeSuffix(suffix: string): void {
+  currentSuffix = suffix || OFFICE_SUFFIX;
+}
+export const officeSuffix = (): string => currentSuffix;
 
 /** Nota medpro (banner/plank & alat branding) kantor sendiri. */
 export interface MedproNota {
@@ -95,10 +108,10 @@ export function normalizeInvoice(raw: string): string {
   return raw.trim().toUpperCase().replace(/\s+/g, '');
 }
 
-/** "022589/ASP/FP/XI/2026" → "022589-CIBUBUR". */
-export function invoiceBr(invoice: string): string {
+/** "022589/ASP/FP/XI/2026" → "022589-CIBUBUR" (akhiran mengikuti kantor, mis. "022589-HARAPAN INDAH"). */
+export function invoiceBr(invoice: string, suffix = currentSuffix): string {
   const head = normalizeInvoice(invoice).split('/')[0];
-  return `${head}-${OFFICE_SUFFIX}`;
+  return `${head}-${suffix}`;
 }
 
 const STANDARD_INVOICE = /^\d{5,7}\/ASP\/[A-Z]{2}\/[IVXLC]+\/\d{4}$/;
@@ -126,28 +139,56 @@ export function invoiceFormatWarning(invoice: string): string | null {
 }
 
 /* ------------------------------------------------------------------ */
-/* Jadwal pembayaran: tanggal 14 & 28; Sabtu/Minggu dimajukan ke Jumat */
+/* Jadwal pembayaran per kantor (bawaan Cibubur: tanggal 14 & 28;       */
+/* Sabtu/Minggu dimajukan ke Jumat)                                     */
 /* ------------------------------------------------------------------ */
+
+export interface PaySchedule {
+  /** Tanggal bayar tiap bulan (1–31; melebihi akhir bulan = tanggal terakhir bulan itu). */
+  days: number[];
+  /** Jatuh di Sabtu/Minggu dimajukan ke Jumat. */
+  weekendToFriday: boolean;
+}
+
+export const DEFAULT_PAY_SCHEDULE: PaySchedule = { days: [14, 28], weekendToFriday: true };
+
+/** Rapikan isian jadwal: tanggal unik 1–31 berurutan; kosong = bawaan. */
+export function normalizeSchedule(raw: Partial<PaySchedule> | null | undefined): PaySchedule {
+  const days = [...new Set((Array.isArray(raw?.days) ? raw!.days : []).map(Number).filter((d) => Number.isInteger(d) && d >= 1 && d <= 31))].sort(
+    (a, b) => a - b
+  );
+  if (!days.length) return DEFAULT_PAY_SCHEDULE;
+  return { days, weekendToFriday: raw?.weekendToFriday !== false };
+}
+
+/** "Pembayaran tanggal 14 dan 28 (Sabtu/Minggu dimajukan ke Jumat)." */
+export function scheduleText(s: PaySchedule): string {
+  const d = s.days.map(String);
+  const list = d.length > 1 ? `${d.slice(0, -1).join(', ')} dan ${d[d.length - 1]}` : d[0];
+  return `Pembayaran tanggal ${list}${s.weekendToFriday ? ' (Sabtu/Minggu dimajukan ke Jumat)' : ''}.`;
+}
 
 function iso(y: number, m: number, d: number): string {
   return new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
 }
 
-/** Tanggal bayar sebenarnya untuk tanggal 14/28 pada bulan itu. */
-export function adjustedPayday(year: number, month: number, day: 14 | 28): string {
-  const dow = new Date(Date.UTC(year, month - 1, day)).getUTCDay(); // 0 Minggu, 6 Sabtu
-  const shift = dow === 6 ? 1 : dow === 0 ? 2 : 0;
-  return iso(year, month, day - shift);
+/** Tanggal bayar sebenarnya untuk tanggal itu pada bulan tersebut. */
+export function adjustedPayday(year: number, month: number, day: number, weekendToFriday = true): string {
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const dd = Math.min(day, last);
+  const dow = new Date(Date.UTC(year, month - 1, dd)).getUTCDay(); // 0 Minggu, 6 Sabtu
+  const shift = !weekendToFriday ? 0 : dow === 6 ? 1 : dow === 0 ? 2 : 0;
+  return iso(year, month, dd - shift);
 }
 
 /** Jadwal bayar berikutnya pada atau setelah tanggal tersebut. */
-export function nextPayday(fromIso: string): string {
+export function nextPayday(fromIso: string, schedule: PaySchedule = DEFAULT_PAY_SCHEDULE): string {
   const [y, m] = fromIso.split('-').map(Number);
   for (let i = 0; i < 3; i++) {
     const yy = y + Math.floor((m - 1 + i) / 12);
     const mm = ((m - 1 + i) % 12) + 1;
-    for (const d of [14, 28] as const) {
-      const p = adjustedPayday(yy, mm, d);
+    for (const d of schedule.days) {
+      const p = adjustedPayday(yy, mm, d, schedule.weekendToFriday);
       if (p >= fromIso) return p;
     }
   }
@@ -182,8 +223,8 @@ export function buildPaymentBc(notas: MedproNota[]): string {
   const banner = sorted.filter((n) => n.banner > 0).map((n) => n.invoice);
   const branding = sorted.filter((n) => n.branding > 0).map((n) => n.invoice);
   const parts: string[] = [];
-  if (banner.length) parts.push(`INVOICE PEMBAYARAN BANNER BRIGHTON ${OFFICE_SUFFIX}\n\n${banner.join('\n')}`);
-  if (branding.length) parts.push(`INVOICE PEMBAYARAN ALAT BRANDING BRIGHTON ${OFFICE_SUFFIX}\n\n${branding.join('\n')}`);
+  if (banner.length) parts.push(`INVOICE PEMBAYARAN BANNER BRIGHTON ${currentSuffix}\n\n${banner.join('\n')}`);
+  if (branding.length) parts.push(`INVOICE PEMBAYARAN ALAT BRANDING BRIGHTON ${currentSuffix}\n\n${branding.join('\n')}`);
   return parts.join('\n\n');
 }
 
@@ -191,7 +232,7 @@ export function buildPaymentBc(notas: MedproNota[]): string {
 export function buildDropBc(drops: MedproDrop[]): string {
   if (drops.length === 0) return '';
   const lines = sortNotas(drops).map((d) => `${d.notaNo} (${d.office})`);
-  return `INVOICE PEMBAYARAN DROP BANNER BRIGHTON ${OFFICE_SUFFIX}\n\n${lines.join('\n')}`;
+  return `INVOICE PEMBAYARAN DROP BANNER BRIGHTON ${currentSuffix}\n\n${lines.join('\n')}`;
 }
 
 /** Kelompokkan nota yang sudah dibayar per tanggal bayar (terbaru dulu). */

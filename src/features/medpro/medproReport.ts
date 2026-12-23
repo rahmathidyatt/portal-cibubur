@@ -4,6 +4,7 @@ import {
   formatShortId,
   groupByPaidOn,
   invoiceBr,
+  officeSuffix,
   notaTotal,
   sortNotas,
   summarize,
@@ -52,7 +53,7 @@ export function medproReport(notas: MedproNota[], payday: string, printedAt: str
   if (active.length) tables.push(notaTable('PERIODE BERJALAN', `Jadwal bayar ${formatLongId(payday)}`, active));
   for (const g of groupByPaidOn(notas)) tables.push(notaTable(`DIBAYAR ${formatLongId(g.paidOn).toUpperCase()}`, '', g.items));
   return {
-    title: 'NOTA MEDPRO BRIGHTON CIBUBUR',
+    title: `NOTA MEDPRO BRIGHTON ${officeSuffix()}`,
     subtitle: `Dicetak ${printedAt} · ${notas.length} nota`,
     tables,
     notes: ['INVOICE BR hijau = nominal sudah dicek & sesuai.']

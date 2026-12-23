@@ -3,7 +3,9 @@ import { ExportButtons } from '../../components/ExportButtons';
 import { ColumnChart, RankBars } from '../../components/charts/SimpleCharts';
 import { useAdmin } from '../../hooks/useAdmin';
 import { todayInJakarta } from '../../utils/schedule';
-import { formatLongId, formatRupiah, type MedproDrop, type MedproNota } from './medpro';
+import { formatLongId, formatRupiah, normalizeSchedule, type MedproDrop, type MedproNota, type PaySchedule } from './medpro';
+import { getMedproSchedule } from '../../services/settingsStore';
+import { useMyOffice } from '../office/officeStore';
 import { getMedproStore } from './medproStore';
 import { computeMedproStats, medproRecapSheets, medproYears, shortRupiah } from './medproStats';
 
@@ -12,8 +14,13 @@ const card = 'rounded-2xl bg-white p-5 ring-1 ring-slate-200';
 /** Menu admin Analisis › Rekap Medpro: biaya banner, alat branding & drop per bulan/tahun. */
 export const MedproRecapPage: React.FC = () => {
   const { auth } = useAdmin();
+  const officeName = useMyOffice()?.name || 'Brighton HUB Cibubur';
   const [data, setData] = useState<{ notas: MedproNota[]; drops: MedproDrop[] } | null>(null);
   const [year, setYear] = useState<string>(todayInJakarta().slice(0, 4));
+  const [schedule, setSchedule] = useState<PaySchedule>(normalizeSchedule(null));
+  useEffect(() => {
+    void getMedproSchedule(auth).then((raw) => setSchedule(normalizeSchedule(raw)));
+  }, [auth]);
 
   useEffect(() => {
     const store = getMedproStore();
@@ -42,7 +49,7 @@ export const MedproRecapPage: React.FC = () => {
         <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-slate-950">Rekap Medpro</h1>
-            <p className="mt-1 text-sm text-slate-600">Biaya banner/plank, alat branding & drop banner Brighton HUB Cibubur.</p>
+            <p className="mt-1 text-sm text-slate-600">Biaya banner/plank, alat branding & drop banner {officeName}.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -60,9 +67,9 @@ export const MedproRecapPage: React.FC = () => {
             </select>
             <ExportButtons
               pdf={false}
-              fileBase={`rekap_medpro_cibubur_${year || 'semua'}`}
+              fileBase={`rekap_medpro_${officeName.replace(/^Brighton\s+(HUB\s+)?/i, '').toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${year || 'semua'}`}
               disabled={!data || st.total === 0}
-              build={() => medproRecapSheets(data?.notas ?? [], data?.drops ?? [], year, printedAt)}
+              build={() => medproRecapSheets(data?.notas ?? [], data?.drops ?? [], year, printedAt, officeName)}
             />
           </div>
         </div>
@@ -103,7 +110,7 @@ export const MedproRecapPage: React.FC = () => {
             <div className="mt-4 grid gap-4 lg:grid-cols-2">
               <div className={card}>
                 <h2 className="text-sm font-bold text-slate-950">Pembayaran</h2>
-                <p className="mb-3 text-[11px] text-slate-500">Setiap tanggal 14 & 28 (Sabtu/Minggu dimajukan ke Jumat) · 10 terbaru</p>
+                <p className="mb-3 text-[11px] text-slate-500">Setiap tanggal {schedule.days.join(' & ')}{schedule.weekendToFriday ? ' (Sabtu/Minggu dimajukan ke Jumat)' : ''} · 10 terbaru</p>
                 <RankBars
                   data={st.payments.slice(0, 10).map((p) => ({ label: formatLongId(p.paidOn), count: p.total }))}
                   empty="Belum ada pembayaran."

@@ -142,3 +142,26 @@ test('rincian nota: cek silang kolom & pesan WA barang tiba', async () => {
   );
   assert.match(arrivalMessage(items[1], 'Selamat sore'), /Stiker \*IRMA JUAL\* \(2 pcs\)/);
 });
+
+test('akhiran INVOICE BR mengikuti kantor & jadwal bayar per kantor', async () => {
+  const m = await import('./medpro');
+  assert.equal(m.officeSuffixOf('Brighton HUB Harapan Indah'), 'HARAPAN INDAH');
+  assert.equal(m.officeSuffixOf('Brighton HUB Cibubur'), 'CIBUBUR');
+  assert.equal(m.officeSuffixOf(null), 'CIBUBUR');
+  assert.equal(m.invoiceBr('022589/ASP/FP/XI/2026', 'HARAPAN INDAH'), '022589-HARAPAN INDAH');
+  m.setOfficeSuffix('HARAPAN INDAH');
+  assert.equal(m.invoiceBr('022589/ASP/FP/XI/2026'), '022589-HARAPAN INDAH');
+  assert.match(m.buildPaymentBc([{ id: '1', date: '2026-12-01', invoice: '1/A', banner: 1, branding: 0, checked: false, paidOn: null }]), /BRIGHTON HARAPAN INDAH/);
+  m.setOfficeSuffix('CIBUBUR');
+  // bawaan Cibubur: 14 & 28, Sabtu/Minggu → Jumat (28 Feb 2027 Minggu → 26 Feb)
+  assert.equal(m.nextPayday('2027-02-15'), '2027-02-26');
+  // jadwal kantor lain: tanggal 5 & 20 tanpa aturan akhir pekan
+  const s = m.normalizeSchedule({ days: [20, 5, 5], weekendToFriday: false });
+  assert.deepEqual(s.days, [5, 20]);
+  assert.equal(m.nextPayday('2026-12-06', s), '2026-12-20'); // Minggu, tidak dimajukan
+  assert.equal(m.nextPayday('2026-12-06', { days: [5, 20], weekendToFriday: true }), '2026-12-18');
+  // tanggal 31 di bulan pendek → akhir bulan
+  assert.equal(m.nextPayday('2027-02-01', { days: [31], weekendToFriday: false }), '2027-02-28');
+  assert.equal(m.scheduleText(m.DEFAULT_PAY_SCHEDULE), 'Pembayaran tanggal 14 dan 28 (Sabtu/Minggu dimajukan ke Jumat).');
+  assert.deepEqual(m.normalizeSchedule({ days: [] }), m.DEFAULT_PAY_SCHEDULE);
+});

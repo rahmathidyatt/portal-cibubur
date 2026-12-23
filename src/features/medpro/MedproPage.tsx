@@ -23,6 +23,12 @@ import {
   lineTotals,
   nextPayday,
   normalizeInvoice,
+  normalizeSchedule,
+  officeSuffix,
+  officeSuffixOf,
+  scheduleText,
+  setOfficeSuffix,
+  type PaySchedule,
   notaTotal,
   parseRupiah,
   sortNotas,
@@ -35,6 +41,8 @@ import {
 import { getMedproStore } from './medproStore';
 import { dropReport, medproReport } from './medproReport';
 import { ExportButtons } from '../../components/ExportButtons';
+import { useMyOffice } from '../office/officeStore';
+import { getMedproSchedule, saveMedproSchedule } from '../../services/settingsStore';
 
 const printedAt = () =>
   new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'long', timeStyle: 'short' }).format(new Date());
@@ -60,6 +68,19 @@ export const MedproPage: React.FC = () => {
   const [drops, setDrops] = useState<MedproDrop[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [paidBc, setPaidBc] = useState<{ title: string; text: string } | null>(null);
+  // Akhiran INVOICE BR & judul BC/laporan mengikuti kantor akun ini (mis. "-HARAPAN INDAH").
+  const suffix = officeSuffixOf(useMyOffice()?.name);
+  setOfficeSuffix(suffix);
+  // Jadwal pembayaran per kantor (bawaan: 14 & 28, Sabtu/Minggu dimajukan ke Jumat).
+  const [schedule, setSchedule] = useState<PaySchedule>(normalizeSchedule(null));
+  const [editSchedule, setEditSchedule] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void getMedproSchedule(auth).then((raw) => alive && setSchedule(normalizeSchedule(raw)));
+    return () => {
+      alive = false;
+    };
+  }, [auth]);
 
   const load = useCallback(async () => {
     try {
@@ -90,7 +111,7 @@ export const MedproPage: React.FC = () => {
   const history = groupByPaidOn(notas ?? []);
   const dropActive = sortNotas((drops ?? []).filter((d) => !d.paidOn));
   const dropHistory = groupByPaidOn(drops ?? []);
-  const payday = nextPayday(todayInJakarta());
+  const payday = nextPayday(todayInJakarta(), schedule);
 
   return (
     <section className="bg-stone-50 min-h-[70vh]">
@@ -100,13 +121,16 @@ export const MedproPage: React.FC = () => {
             <p className="text-xs text-slate-500">Operasional</p>
             <h1 className="mt-1 text-2xl font-bold text-slate-950">Nota Medpro</h1>
             <p className="mt-1 text-sm text-slate-600">
-              Nota banner/plank & alat branding. Pembayaran tanggal 14 dan 28 (Sabtu/Minggu dimajukan ke Jumat).
+              Nota banner/plank & alat branding. {scheduleText(schedule)}{' '}
+              <button type="button" onClick={() => setEditSchedule((v) => !v)} className="cursor-pointer font-semibold text-amber-700 underline underline-offset-2 hover:text-amber-800">
+                {editSchedule ? 'Tutup' : 'Atur jadwal'}
+              </button>
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <ImportButton onImported={load} />
             <ExportButtons
-              fileBase={`nota_medpro_cibubur_${todayInJakarta()}`}
+              fileBase={`nota_medpro_${suffix.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${todayInJakarta()}`}
               disabled={!notas || (notas.length === 0 && (drops ?? []).length === 0)}
               build={() => [
                 { name: 'NOTA MEDPRO', doc: medproReport(notas ?? [], payday, printedAt()) },
@@ -115,6 +139,23 @@ export const MedproPage: React.FC = () => {
             />
           </div>
         </div>
+
+        {editSchedule && (
+          <ScheduleEditor
+            value={schedule}
+            onCancel={() => setEditSchedule(false)}
+            onSave={async (next) => {
+              try {
+                await saveMedproSchedule(next, auth);
+                setSchedule(next);
+                setEditSchedule(false);
+                toast(`Jadwal pembayaran disimpan. ${scheduleText(next)}`);
+              } catch (err) {
+                toast(err instanceof Error ? err.message : 'Gagal menyimpan jadwal.', 'error');
+              }
+            }}
+          />
+        )}
 
         {error && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200">{error}</p>}
 
@@ -199,6 +240,8 @@ const ActivePeriod: React.FC<{
   const store = getMedproStore();
   const s = summarize(notas);
   const [paidDate, setPaidDate] = useState<string>(payday);
+  // Jadwal kantor dimuat belakangan: ikutkan tanggal bayar bawaan ke jadwal terbaru.
+  useEffect(() => setPaidDate(payday), [payday]);
   const [confirmPay, setConfirmPay] = useState<boolean>(false);
 
   return (
@@ -332,7 +375,7 @@ const NotaForm: React.FC<{ allNotas: MedproNota[]; run: Run }> = ({ allNotas, ru
         </button>
       </div>
       <p className="mt-2 text-xs text-slate-600">
-        INVOICE BR otomatis: <b className="font-mono text-slate-900">{inv ? invoiceBr(inv) : '…-CIBUBUR'}</b>
+        INVOICE BR otomatis: <b className="font-mono text-slate-900">{inv ? invoiceBr(inv) : `…-${officeSuffix()}`}</b>
         {(parseRupiah(banner) || parseRupiah(branding)) > 0 && (
           <> · Total <b className="text-slate-900">{formatRupiah(parseRupiah(banner) + parseRupiah(branding))}</b></>
         )}
@@ -651,6 +694,8 @@ const DropSection: React.FC<{
   const [notaNo, setNotaNo] = useState<string>('');
   const [amount, setAmount] = useState<string>('');
   const [paidDate, setPaidDate] = useState<string>(payday);
+  // Jadwal kantor dimuat belakangan: ikutkan tanggal bayar bawaan ke jadwal terbaru.
+  useEffect(() => setPaidDate(payday), [payday]);
   const [error, setError] = useState<string | null>(null);
   const offices = useMemo(() => [...new Set(drops.map((d) => d.office))].sort(), [drops]);
   const total = active.reduce((s, d) => s + d.amount, 0);
@@ -849,3 +894,56 @@ const ImportButton: React.FC<{ onImported: () => Promise<void> }> = ({ onImporte
   );
 };
 
+
+/** Atur tanggal pembayaran nota medpro kantor ini (tiap bulan) & aturan Sabtu/Minggu. */
+const ScheduleEditor: React.FC<{ value: PaySchedule; onSave: (s: PaySchedule) => Promise<void>; onCancel: () => void }> = ({ value, onSave, onCancel }) => {
+  const [days, setDays] = useState<number[]>(value.days);
+  const [weekend, setWeekend] = useState(value.weekendToFriday);
+  const [busy, setBusy] = useState(false);
+  const toggle = (d: number) => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort((a, b) => a - b)));
+  const preview = normalizeSchedule({ days, weekendToFriday: weekend });
+  return (
+    <div className="mt-4 rounded-2xl bg-white p-5 ring-1 ring-slate-200">
+      <p className="text-sm font-bold text-slate-950">Jadwal pembayaran nota medpro</p>
+      <p className="mt-1 text-xs text-slate-500">Pilih tanggal pembayaran setiap bulan. Tanggal 29–31 di bulan yang lebih pendek memakai tanggal terakhir bulan itu.</p>
+      <div className="mt-3 grid grid-cols-7 gap-1.5 sm:grid-cols-[repeat(16,minmax(0,1fr))]">
+        {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => {
+          const on = days.includes(d);
+          return (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={on}
+              onClick={() => toggle(d)}
+              className={`h-9 cursor-pointer rounded-lg text-sm font-semibold tabular-nums ring-1 ${on ? 'bg-amber-400 text-slate-950 ring-amber-500' : 'bg-white text-slate-700 ring-slate-200 hover:bg-stone-50'}`}
+            >
+              {d}
+            </button>
+          );
+        })}
+      </div>
+      <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
+        <input type="checkbox" checked={weekend} onChange={(e) => setWeekend(e.target.checked)} className="h-4 w-4 accent-amber-500" />
+        Sabtu/Minggu dimajukan ke Jumat
+      </label>
+      <p className="mt-3 text-xs text-slate-600">{days.length ? scheduleText(preview) : 'Pilih minimal satu tanggal.'}</p>
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          className={primaryBtn}
+          disabled={busy || days.length === 0}
+          onClick={async () => {
+            setBusy(true);
+            await onSave(preview);
+            setBusy(false);
+          }}
+        >
+          {busy ? 'Menyimpan…' : 'Simpan jadwal'}
+        </button>
+        <button type="button" className={ghostBtn} onClick={onCancel}>
+          Batal
+        </button>
+      </div>
+    </div>
+  );
+};

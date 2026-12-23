@@ -80,11 +80,17 @@ export function computeMedproStats(notas: MedproNota[], drops: MedproDrop[], yea
 const HEAD = 'FFD54F';
 const money = (n: number) => c(n, { money: true, align: 'right' });
 
-export function medproRecapSheets(notas: MedproNota[], drops: MedproDrop[], year: string, printedAt: string): { name: string; doc: ReportDoc }[] {
+export function medproRecapSheets(
+  notas: MedproNota[],
+  drops: MedproDrop[],
+  year: string,
+  printedAt: string,
+  officeName = 'Brighton HUB Cibubur'
+): { name: string; doc: ReportDoc }[] {
   const ns = notas.filter((n) => !year || n.date.startsWith(year)).sort((a, b) => a.date.localeCompare(b.date));
   const ds = drops.filter((d) => !year || d.date.startsWith(year)).sort((a, b) => a.date.localeCompare(b.date));
   const st = computeMedproStats(notas, drops, year);
-  const sub = `Brighton HUB Cibubur · ${year ? `Tahun ${year}` : 'Semua tahun'} · dicetak ${printedAt}`;
+  const sub = `${officeName} · ${year ? `Tahun ${year}` : 'Semua tahun'} · dicetak ${printedAt}`;
   const months = [...new Set<string>([...ns, ...ds].map((x) => x.date.slice(0, 7)))].sort();
   const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   return [

@@ -143,3 +143,35 @@ export async function saveBrightDayAdmin(name: string, auth: AdminAuth): Promise
     body: JSON.stringify({ key: BRIGHT_DAY_ADMIN_KEY, value: { name: value }, updated_at: new Date().toISOString() })
   });
 }
+
+/* ------------------------------------------------ Nota Medpro: jadwal pembayaran per kantor */
+
+const MEDPRO_PAY_KEY = 'medpro_payday';
+const MEDPRO_PAY_LOCAL = 'portal-cibubur:medpro-payday';
+
+/** Jadwal pembayaran nota medpro kantor ini (mentah; dirapikan dengan normalizeSchedule). null = belum diatur. */
+export async function getMedproSchedule(auth: AdminAuth): Promise<{ days?: number[]; weekendToFriday?: boolean } | null> {
+  const config = getSupabaseConfig();
+  if (!config) return readLocal<{ days?: number[]; weekendToFriday?: boolean } | null>(MEDPRO_PAY_LOCAL, null);
+  try {
+    const res = await supabaseFetch(config, `rest/v1/portal_settings?key=eq.${MEDPRO_PAY_KEY}&select=value`, { accessToken: auth.accessToken });
+    const rows = (await res.json()) as { value: { days?: number[]; weekendToFriday?: boolean } }[];
+    return rows[0]?.value ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveMedproSchedule(value: { days: number[]; weekendToFriday: boolean }, auth: AdminAuth): Promise<void> {
+  const config = getSupabaseConfig();
+  if (!config) {
+    writeLocal(MEDPRO_PAY_LOCAL, value);
+    return;
+  }
+  await supabaseFetch(config, 'rest/v1/portal_settings?on_conflict=office,key', {
+    method: 'POST',
+    accessToken: auth.accessToken,
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ key: MEDPRO_PAY_KEY, value, updated_at: new Date().toISOString() })
+  });
+}
