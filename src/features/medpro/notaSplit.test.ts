@@ -1,12 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { categoryOf, checkNota, itemFileName, normalizeScan, notaNumber, sizeCm, uniqueNames } from './notaSplit';
+import { categoryOf, checkNota, cleanLabel, itemFileName, normalizeScan, notaNumber, sizeCm, uniqueNames } from './notaSplit';
 
 test('ukuran meter → cm', () => {
   assert.equal(sizeCm('0,8 x 0,5 m'), '80X50');
   assert.equal(sizeCm('2 x 1'), '200X100');
   assert.equal(sizeCm('0,6 x 0,4 m'), '60X40');
   assert.equal(sizeCm(''), '');
+  // layout baru: satuan cm dipakai apa adanya, termasuk angka kecil
+  assert.equal(sizeCm('200 x 100 cm'), '200X100');
+  assert.equal(sizeCm('50 x 50 cm'), '50X50');
+  assert.equal(sizeCm('10 x 10 cm'), '10X10');
+  assert.equal(sizeCm('0.005 x 0.85 m'), '1X85');
 });
 
 test('nama file & kategori', () => {
@@ -40,4 +45,44 @@ test('cek nota 022642', () => {
   const bad = checkNota({ ...scan, items: scan.items.map((it, i) => (i === 4 ? { ...it, total: 16000 } : it)) });
   assert.deepEqual(bad.badLines, [4]);
   assert.equal(bad.totalOk, false);
+});
+
+test('layout baru (Deskripsi, qty "lbr", Subtotal/Jumlah tanpa total qty)', () => {
+  const scan = normalizeScan({
+    invoice: '04458/ASP/FP/XII/2026',
+    date: '2026-12-22',
+    total_qty: null,
+    grand_total: 'Rp280.000',
+    items: [
+      { description: 'BRT Cibubur Produk BANNER BRIGITA_JUAL ukuran 200 x 100 cm', product: 'BANNER', label: 'BRIGITA_JUAL', size: '200 x 100 cm', price: 'Rp32.000', qty: '2 lbr', total: 'Rp64.000' },
+      { description: 'BRT Cibubur Produk BANNER BRIGITA_ANA_JUAL ukuran 100 x 100 cm', product: 'BANNER', label: 'BRIGITA_ANA_JUAL', size: '100 x 100 cm', price: 'Rp16.000', qty: '4 lbr', total: 'Rp64.000' },
+      { description: 'BRT Cibubur Produk BANNER BRIGITA_JUAL ukuran 50 x 50 cm', product: 'BANNER', label: 'BRIGITA_JUAL', size: '50 x 50 cm', price: 'Rp8.000', qty: '1 lbr', total: 'Rp8.000' }
+    ]
+  });
+  assert.equal(scan.totalQty, null);
+  assert.equal(scan.items[1].label, 'BRIGITA ANA JUAL');
+  assert.equal(scan.items[0].qty, 2);
+  const c = checkNota({ ...scan, grandTotal: 136000 });
+  assert.equal(c.qtyOk, true);
+  assert.equal(c.ok, true);
+  assert.equal(itemFileName(scan.items[0]), 'BRIGITA JUAL 200X100 2PCS');
+  assert.equal(notaNumber(scan.invoice), '04458');
+  assert.equal(cleanLabel('A__B  C'), 'A B C');
+});
+
+test('layout lama tetap: total qty dicek, angka berkoma', () => {
+  const scan = normalizeScan({
+    invoice: '023179/ASP/FP/XII/2026',
+    date: '2026-12-18',
+    total_qty: '2',
+    grand_total: '50,000',
+    items: [
+      { description: 'BRT Cibubur Produk KARTU NAMA BRIGITA ukuran 0.005 x 0.85 m', product: 'KARTU NAMA', label: 'BRIGITA', price: '25,000', qty: 1, total: '25,000' },
+      { description: 'BRT Cibubur Produk KARTU NAMA ANA ukuran 0.005 x 0.85 m', product: 'KARTU NAMA', label: 'ANA', price: '25,000', qty: 1, total: '25,000' }
+    ]
+  });
+  const c = checkNota(scan);
+  assert.equal(c.ok, true);
+  assert.equal(c.branding, 50000);
+  assert.equal(checkNota({ ...scan, totalQty: 3 }).qtyOk, false);
 });

@@ -3,7 +3,7 @@
 //   mode "chat"      : jawab pertanyaan Epigram berdasarkan data portal, lalu catat untuk ditinjau admin
 //   mode "translate" : terjemahkan teks portal ID → EN (hasil disimpan di cache content_translations)
 //   mode "wish"      : buat ucapan ulang tahun ID & EN (khusus admin)
-//   mode "nota"      : baca foto nota medpro + posisi tiap baris (khusus admin)
+//   mode "nota"      : baca foto nota medpro (layout lama & baru) + batas kertas nota (khusus admin)
 //   mode "studio_find": cari nomor rumah / wajah & plat di foto (khusus admin)
 //   mode "studio_text": teks flyer & deskripsi listing (khusus admin)
 
@@ -335,23 +335,27 @@ async function handleWish(req: Request, log: CallLog): Promise<Response> {
 /* ---------------------------------------------------------------- nota */
 
 const NOTA_SYSTEM = `You read a photo of an Indonesian printing invoice ("FAKTUR PENJUALAN") for Brighton office media promotion (banners, ID cards, business cards, etc.).
+The printer uses two layouts; read both carefully:
+- Old layout: item column "Judul Buku", columns Harga | Qty | Jumlah Harga, a bottom "Jumlah" row with the total qty and the total price, and the date on the "Depok, <date>" line.
+- New layout (dot-matrix print): item column "Deskripsi", "Tanggal : <date>" at the top right, qty printed with a unit (e.g. "2 lbr"), then "Subtotal" and "Jumlah" at the bottom with no total qty. Ignore "Jatuh tempo pembayaran", "Pencrima"/"Penerima", bank and footer text.
+In both layouts the first "No" column holds an internal item number (e.g. 16929 or 17,797); never use it as price, qty or total.
 Return JSON only:
 {
-  "invoice": full invoice number exactly as printed after "Nomor", e.g. "022642/ASP/FP/XI/2026",
-  "date": invoice date as YYYY-MM-DD (from the city/date line near the bottom, e.g. "Depok, 13 November 2026"),
-  "paper_box_2d": [ymin, xmin, ymax, xmax] of the whole invoice paper,
+  "invoice": full invoice number exactly as printed after "Nomor", e.g. "022642/ASP/FP/XI/2026" or "04458/ASP/FP/XII/2026",
+  "date": invoice date as YYYY-MM-DD,
+  "paper_box_2d": [ymin, xmin, ymax, xmax] of the whole invoice paper, integers normalized 0-1000 relative to the full image,
   "items": one object per printed item row (ignore empty rows with "-"), in order:
     {
-      "description": full text of the "Judul Buku" cell,
+      "description": full text of the item cell,
       "product": product type, e.g. "BANNER", "STIKER BANNER", "ID CARD", "KARTU NAMA", "PROMO",
-      "label": the customer/listing name and purpose after the product word and before "ukuran", e.g. "MONIKA JUAL", "HENDRA & NING JUAL SEWA",
-      "size": size text after "ukuran" as printed, e.g. "0,8 x 0,5 m" ("" if none),
-      "price": integer rupiah (16.000 -> 16000), "qty": integer, "total": integer rupiah,
-      "box_2d": [ymin, xmin, ymax, xmax] tightly around the "Judul Buku" text of this row only
+      "label": the customer/listing name and purpose after the product word and before "ukuran", exactly as printed, e.g. "MONIKA JUAL", "ARIFIN_JUAL", "MONIKA_EDAH_JUAL",
+      "size": size text after "ukuran" as printed including its unit, e.g. "0,8 x 0,5 m" or "200 x 100 cm" ("" if none),
+      "price": integer rupiah (Rp32.000 or 32,000 -> 32000), "qty": integer (ignore units like "lbr"), "total": integer rupiah
     },
-  "total_qty": integer under "Jumlah" qty column, "grand_total": integer rupiah total at the bottom
+  "total_qty": integer total qty printed in the bottom "Jumlah" row, or null when the invoice prints no total qty,
+  "grand_total": integer rupiah of the final total ("Jumlah" at the bottom; equal to "Subtotal" when both exist)
 }
-All box coordinates are normalized 0-1000 relative to the full image. Copy names exactly as printed (keep typos). Never invent rows.`;
+Read every digit carefully: for each row price x qty must equal total, and the row totals must add up to grand_total. If the photo is unclear, still copy what is printed; never adjust numbers to make them match. Copy names exactly as printed (keep typos). Never invent rows.`;
 
 async function handleNota(req: Request, body: Record<string, unknown>, log: CallLog): Promise<Response> {
   if (!(await isAdmin(req))) return json({ error: 'forbidden' }, 403);
@@ -363,33 +367,10 @@ async function handleNota(req: Request, body: Record<string, unknown>, log: Call
     string,
     unknown
   >;
-  const items = Array.isArray(out?.items) ? (out.items as Record<string, unknown>[]) : [];
-  for (const it of items) it.box_2d = anyBox(it);
+  // Kotak kertas untuk memotong foto nota; bila tidak terbaca, portal memakai foto utuh.
   out.paper_box_2d = anyBox(out, ['paper_box_2d', 'paper_box', 'paper']);
-  // Kotak merah belum lengkap (sering terjadi saat dijawab model cadangan): minta khusus kotaknya.
-  if (items.length > 0 && items.some((it) => !it.box_2d)) {
-    try {
-      const rows = items.map((it, i) => `${i + 1}. ${String(it.description ?? '')}`).join('\n');
-      const boxes = (await gemini(CHAT_MODEL, BOX_SYSTEM, [photo, { text: `Rows:\n${rows}` }], 3000, log, 45_000)) as Record<
-        string,
-        unknown
-      >;
-      const list = Array.isArray(boxes?.rows) ? (boxes.rows as Record<string, unknown>[]) : [];
-      items.forEach((it, i) => {
-        if (!it.box_2d && list[i]) it.box_2d = anyBox(list[i]);
-      });
-      if (!out.paper_box_2d) out.paper_box_2d = anyBox(boxes, ['paper_box_2d']);
-    } catch (err) {
-      console.error('kotak nota gagal', err);
-    }
-  }
   return json(out);
 }
-
-const BOX_SYSTEM = `You locate text on a photo of an invoice. For each numbered row text given, find that item row in the table
-and return its bounding box tightly around the item description text (the "Judul Buku" cell) of that row.
-Return JSON only: {"paper_box_2d": [ymin, xmin, ymax, xmax] of the whole paper, "rows": [{"n": 1, "box_2d": [ymin, xmin, ymax, xmax]}, ...]}
-in the same order as given. Coordinates are integers normalized 0-1000 relative to the full image.`;
 
 /** Ambil kotak [ymin,xmin,ymax,xmax] 0–1000 dari berbagai bentuk jawaban model; null bila tidak valid. */
 function anyBox(o: unknown, keys = ['box_2d', 'box', 'bbox', 'bounding_box']): number[] | null {

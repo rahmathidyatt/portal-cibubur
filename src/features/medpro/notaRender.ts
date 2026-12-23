@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import { itemFileName, notaNumber, uniqueNames, type Box, type NotaItem, type NotaScan } from './notaSplit';
+import { itemFileName, notaNumber, uniqueNames, type Box, type NotaScan } from './notaSplit';
 
 export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -21,8 +21,8 @@ function px(box: Box, img: HTMLImageElement) {
   };
 }
 
-/** Nota dipotong rapi (sebatas kertas) lalu baris item diberi kotak merah. */
-export function renderItemCanvas(img: HTMLImageElement, paper: Box, item: Pick<NotaItem, 'box'>, maxWidth = 1600): HTMLCanvasElement {
+/** Nota dipotong rapi sebatas kertas (tanpa kotak merah per baris). */
+export function renderNotaCanvas(img: HTMLImageElement, paper: Box, maxWidth = 1600): HTMLCanvasElement {
   const p = px(paper, img);
   const margin = Math.round(Math.min(p.w, p.h) * 0.01);
   const sx = Math.max(0, p.x - margin);
@@ -37,13 +37,6 @@ export function renderItemCanvas(img: HTMLImageElement, paper: Box, item: Pick<N
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-  const b = px(item.box, img);
-  if (b.w > 0 && b.h > 0) {
-    const pad = Math.max(3, canvas.width * 0.004);
-    ctx.strokeStyle = '#e11d1d';
-    ctx.lineWidth = Math.max(3, canvas.width * 0.0035);
-    ctx.strokeRect((b.x - sx) * scale - pad, (b.y - sy) * scale - pad, b.w * scale + pad * 2, b.h * scale + pad * 2);
-  }
   return canvas;
 }
 
@@ -53,12 +46,11 @@ function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   );
 }
 
-/** ZIP "022642.zip" berisi satu gambar per baris nota, mis. "MONIKA JUAL 80X50 1PCS.jpg". */
+/** ZIP "022642.zip" berisi satu gambar nota per baris, mis. "MONIKA JUAL 80X50 1PCS.jpg" (tanpa kotak merah). */
 export async function buildNotaZip(img: HTMLImageElement, scan: NotaScan): Promise<{ blob: Blob; fileName: string }> {
   const zip = new JSZip();
   const names = uniqueNames(scan.items.map((it) => itemFileName(it)));
-  for (let i = 0; i < scan.items.length; i++) {
-    zip.file(`${names[i]}.jpg`, await toBlob(renderItemCanvas(img, scan.paper, scan.items[i])));
-  }
+  const photo = await toBlob(renderNotaCanvas(img, scan.paper));
+  for (let i = 0; i < scan.items.length; i++) zip.file(`${names[i]}.jpg`, photo);
   return { blob: await zip.generateAsync({ type: 'blob' }), fileName: `${notaNumber(scan.invoice)}.zip` };
 }

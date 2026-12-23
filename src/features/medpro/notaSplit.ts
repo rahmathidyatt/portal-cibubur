@@ -1,4 +1,8 @@
-/** Input nota medpro: hasil baca foto nota (Gemini) → potongan per baris dengan kotak merah. */
+/**
+ * Input nota medpro: hasil baca foto nota (Gemini) → rincian per baris, dicek angkanya, satu gambar nota per baris.
+ * Dua layout nota dari percetakan didukung: lama (kolom "Judul Buku", baris Jumlah berisi total qty) dan
+ * baru (kolom "Deskripsi", qty "1 lbr", Subtotal/Jumlah tanpa total qty).
+ */
 
 /** Kotak dalam koordinat ternormalisasi 0–1000: [ymin, xmin, ymax, xmax]. */
 export type Box = [number, number, number, number];
@@ -16,7 +20,6 @@ export interface NotaItem {
   price: number;
   qty: number;
   total: number;
-  box: Box;
   category: NotaCategory;
 }
 
@@ -27,7 +30,8 @@ export interface NotaScan {
   date: string;
   paper: Box;
   items: NotaItem[];
-  totalQty: number;
+  /** Total qty di bawah nota; null bila layout nota tidak mencantumkannya (layout baru). */
+  totalQty: number | null;
   grandTotal: number;
 }
 
@@ -40,11 +44,15 @@ function num(raw: string): number {
   return Number(raw.replace(',', '.'));
 }
 
-/** "0,8 x 0,5 m" → "80X50"; "2 x 1" → "200X100" (meter → cm); angka besar dianggap sudah cm. */
+/**
+ * "0,8 x 0,5 m" → "80X50"; "200 x 100 cm" → "200X100"; "2 x 1" → "200X100".
+ * Satuan "cm" dipakai apa adanya, "m" dikali 100; tanpa satuan: angka ≤ 10 dianggap meter.
+ */
 export function sizeCm(size: string): string {
-  const m = size.match(/(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)/i);
+  const m = size.match(/(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(cm|m)?\b/i);
   if (!m) return '';
-  const toCm = (v: number) => (v <= 10 ? Math.round(v * 100) : Math.round(v));
+  const unit = (m[3] ?? '').toLowerCase();
+  const toCm = (v: number) => (unit === 'cm' ? Math.round(v) : unit === 'm' || v <= 10 ? Math.round(v * 100) : Math.round(v));
   return `${toCm(num(m[1]))}X${toCm(num(m[2]))}`;
 }
 
@@ -96,7 +104,8 @@ export function checkNota(scan: Pick<NotaScan, 'items' | 'totalQty' | 'grandTota
   const sumTotal = scan.items.reduce((s, it) => s + it.total, 0);
   const sumQty = scan.items.reduce((s, it) => s + it.qty, 0);
   const totalOk = sumTotal === scan.grandTotal;
-  const qtyOk = sumQty === scan.totalQty;
+  // Layout baru tidak mencantumkan total qty: yang dicek cukup harga × qty tiap baris & jumlah harga.
+  const qtyOk = scan.totalQty === null || sumQty === scan.totalQty;
   const by = (c: NotaCategory) => scan.items.filter((it) => it.category === c).reduce((s, it) => s + it.total, 0);
   return {
     badLines,
@@ -117,9 +126,11 @@ const toBox = (b: unknown, fallback: Box): Box => {
   return n[2] > n[0] && n[3] > n[1] ? n : fallback;
 };
 
-/** Baris yang kotak merahnya belum terbaca. */
-export const hasBox = (it: Pick<NotaItem, 'box'>) => it.box[2] > it.box[0] && it.box[3] > it.box[1];
 const toInt = (v: unknown) => Math.round(Number(String(v ?? '0').replace(/[^\d-]/g, '')) || 0);
+/** Angka atau null bila kosong/tidak ada (mis. total qty di layout baru). */
+const toIntOrNull = (v: unknown) => (v === null || v === undefined || String(v).replace(/[^\d]/g, '') === '' ? null : toInt(v));
+/** "ARIFIN_JUAL" → "ARIFIN JUAL" (layout baru memakai garis bawah sebagai pemisah). */
+export const cleanLabel = (s: string) => s.replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** Rapikan jawaban mentah Gemini menjadi NotaScan. */
 export function normalizeScan(raw: Record<string, unknown>): NotaScan {
@@ -130,12 +141,11 @@ export function normalizeScan(raw: Record<string, unknown>): NotaScan {
     return {
       description,
       product,
-      label: String(it.label ?? '').trim(),
+      label: cleanLabel(String(it.label ?? '')),
       size: String(it.size ?? '').trim(),
       price: toInt(it.price),
       qty: toInt(it.qty) || 1,
       total: toInt(it.total),
-      box: toBox(it.box_2d, [0, 0, 0, 0]),
       category: categoryOf(`${product} ${description}`)
     };
   });
@@ -144,7 +154,7 @@ export function normalizeScan(raw: Record<string, unknown>): NotaScan {
     date: /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date)) ? String(raw.date) : '',
     paper: toBox(raw.paper_box_2d, [0, 0, 1000, 1000]),
     items,
-    totalQty: toInt(raw.total_qty),
+    totalQty: toIntOrNull(raw.total_qty),
     grandTotal: toInt(raw.grand_total)
   };
 }

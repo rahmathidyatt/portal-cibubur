@@ -5,8 +5,8 @@ import { useToast } from '../../hooks/useToast';
 import { aiErrorMessage, scanNotaImage } from '../../services/aiClient';
 import { getMedproStore } from './medproStore';
 import { normalizeInvoice } from './medpro';
-import { buildNotaZip, loadImage, renderItemCanvas } from './notaRender';
-import { checkNota, hasBox, itemFileName, normalizeScan, notaNumber, uniqueNames, type NotaCategory, type NotaItem, type NotaScan } from './notaSplit';
+import { buildNotaZip, loadImage, renderNotaCanvas } from './notaRender';
+import { checkNota, itemFileName, normalizeScan, notaNumber, uniqueNames, type NotaCategory, type NotaItem, type NotaScan } from './notaSplit';
 
 const input =
   'w-full px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400';
@@ -18,7 +18,7 @@ const ghostBtn =
 
 const rupiah = (n: number) => `Rp${n.toLocaleString('id-ID')}`;
 
-/** Menu admin Nota Medpro › Input nota: foto nota → dibaca Gemini → dibagi per baris → dicek → ZIP & simpan. */
+/** Menu admin Nota Medpro › Input nota: foto nota → dibaca Gemini → dicek angkanya → ZIP (satu gambar per baris) & simpan. */
 export const NotaInputPage: React.FC = () => {
   const { auth } = useAdmin();
   const toast = useToast();
@@ -28,16 +28,16 @@ export const NotaInputPage: React.FC = () => {
   const [scan, setScan] = useState<NotaScan | null>(null);
   const [busy, setBusy] = useState<'scan' | 'zip' | 'save' | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [previews, setPreviews] = useState<string[]>([]);
+  const [preview, setPreview] = useState<string | null>(null);
 
   const check = useMemo(() => (scan ? checkNota(scan) : null), [scan]);
   const names = useMemo(() => (scan ? uniqueNames(scan.items.map((it) => itemFileName(it))) : []), [scan]);
 
-  // Gambar contoh hasil per baris (kecil) untuk dicek sebelum diunduh.
+  // Gambar nota yang dipotong rapi (sama untuk setiap baris di ZIP).
   useEffect(() => {
-    if (!img || !scan) return setPreviews([]);
-    setPreviews(scan.items.map((it) => renderItemCanvas(img, scan.paper, it, 560).toDataURL('image/jpeg', 0.8)));
-  }, [img, scan]);
+    if (!img || !scan) return setPreview(null);
+    setPreview(renderNotaCanvas(img, scan.paper, 900).toDataURL('image/jpeg', 0.8));
+  }, [img, scan?.paper]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
@@ -164,7 +164,7 @@ export const NotaInputPage: React.FC = () => {
             />
             <button type="button" onClick={() => void read()} disabled={!photo || busy !== null} className={primaryBtn}>
               {busy === 'scan' ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanLine className="h-4 w-4" />}
-              {busy === 'scan' ? 'Membaca nota… (±30–60 detik)' : 'Baca & bagi nota'}
+              {busy === 'scan' ? 'Membaca nota… (±30–60 detik)' : 'Baca nota'}
             </button>
           </div>
           {photo && !scan && <img src={photo} alt="Foto nota" className="mt-4 max-h-80 rounded-lg ring-1 ring-slate-200" />}
@@ -246,7 +246,7 @@ export const NotaInputPage: React.FC = () => {
                     <tr className="border-t border-slate-200 text-sm">
                       <td colSpan={5} className="py-2 pr-2 text-right font-semibold text-slate-700">Jumlah di nota</td>
                       <td className="py-2 pr-2">
-                        <input className={`${input} text-right tabular-nums ${check.qtyOk ? '' : 'border-red-400'}`} inputMode="numeric" value={scan.totalQty} onChange={(e) => setScan({ ...scan, totalQty: Number(e.target.value.replace(/\D/g, '')) || 0 })} aria-label="Jumlah qty di nota" />
+                        <input className={`${input} text-right tabular-nums ${check.qtyOk ? '' : 'border-red-400'}`} inputMode="numeric" value={scan.totalQty ?? ''} placeholder="–" title="Kosongkan bila nota tidak mencantumkan total qty" onChange={(e) => { const d = e.target.value.replace(/\D/g, ''); setScan({ ...scan, totalQty: d === '' ? null : Number(d) }); }} aria-label="Jumlah qty di nota" />
                       </td>
                       <td className="py-2">
                         <input className={`${input} text-right tabular-nums ${check.totalOk ? '' : 'border-red-400'}`} inputMode="numeric" value={scan.grandTotal} onChange={(e) => setScan({ ...scan, grandTotal: Number(e.target.value.replace(/\D/g, '')) || 0 })} aria-label="Jumlah harga di nota" />
@@ -256,12 +256,6 @@ export const NotaInputPage: React.FC = () => {
                 </table>
               </div>
 
-              {scan.items.some((it) => !hasBox(it)) && (
-                <p className="mt-4 flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
-                  <AlertTriangle className="h-4 w-4 shrink-0" />
-                  Kotak merah belum terbaca untuk {scan.items.filter((it) => !hasBox(it)).length} baris. Klik "Baca &amp; bagi nota" lagi sebelum download.
-                </p>
-              )}
 
               <div
                 className={`mt-4 rounded-xl px-4 py-3 text-sm ring-1 ${
@@ -281,7 +275,7 @@ export const NotaInputPage: React.FC = () => {
                     ))}
                     {!check.qtyOk && (
                       <li>
-                        Total qty baris {check.sumQty} ≠ jumlah di nota {scan.totalQty}
+                        Total qty baris {check.sumQty} ≠ jumlah di nota {scan.totalQty ?? '–'}
                       </li>
                     )}
                     {!check.totalOk && (
@@ -312,16 +306,19 @@ export const NotaInputPage: React.FC = () => {
                   </button>
                 </div>
               </div>
-              <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {previews.map((src, i) => (
-                  <li key={i} className="overflow-hidden rounded-xl ring-1 ring-slate-200">
-                    <img src={src} alt={names[i]} className="w-full bg-stone-100" />
-                    <p className="truncate px-3 py-2 text-xs font-bold text-slate-900" title={`${names[i]}.jpg`}>
-                      {names[i]}.jpg
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                {preview && <img src={preview} alt="Nota" className="w-full rounded-xl bg-stone-100 ring-1 ring-slate-200" />}
+                <div>
+                  <p className="text-xs text-slate-500">Isi ZIP: gambar nota yang sama untuk tiap baris, dinamai sesuai barisnya.</p>
+                  <ul className="mt-2 divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+                    {names.map((n, i) => (
+                      <li key={i} className="truncate px-3 py-2 text-xs font-bold text-slate-900" title={`${n}.jpg`}>
+                        {n}.jpg
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
             </div>
           </>
         )}
