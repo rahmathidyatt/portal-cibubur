@@ -35,6 +35,9 @@ export const areaOf = (area: string, sep = ', ') =>
     .filter(Boolean)
     .join(sep);
 
+/** "Cibubur - Bogor" → "Bogor": hanya kota (bagian terakhir), agar tidak dobel (Cibubur juga Bogor). */
+export const cityOf = (area: string) => area.split(/\s*-\s*/).filter(Boolean).pop()?.trim() ?? '';
+
 const ERRORS: Record<string, string> = {
   link: 'Link harus berupa halaman profil agen, mis. https://www.brighton.co.id/namaagen',
   not_found: 'Profil agen tidak ditemukan di brighton.co.id.',

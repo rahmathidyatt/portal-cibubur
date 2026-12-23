@@ -13,6 +13,10 @@ const BAND_Y = 980; // pita putih bawah
 const LEFT_X = 80;
 const LEFT_W = 1670; // lebar kolom kiri (nama, nomor, alamat web)
 const RIGHT_CX = 2119; // tengah kolom kanan (logo, unit, award)
+/** Patokan nama dari template: nama pendek (AYU) dan nama panjang satu baris penuh (SINTA FLORENCE). */
+const NAME_MAX = { size: 277, baseline: 434 };
+const NAME_LONG = { size: 187, baseline: 406 };
+const PHONE = { size: 192, baseline: 629 };
 
 const cache = new Map<string, Promise<HTMLImageElement>>();
 function loadImage(url: string): Promise<HTMLImageElement> {
@@ -40,6 +44,28 @@ function centered(ctx: CanvasRenderingContext2D, text: string, weight: number, s
   ctx.fillText(text, cx, baseline);
 }
 
+/**
+ * Ukuran huruf terbesar yang muat di lebar kolom (dikecilkan per 2 px).
+ */
+function fitSize(ctx: CanvasRenderingContext2D, text: string, weight: number, max: number, maxW: number): number {
+  let s = max;
+  ctx.font = `${weight} ${s}px ${FONT}`;
+  while (s > 40 && ctx.measureText(text).width > maxW) {
+    s -= 2;
+    ctx.font = `${weight} ${s}px ${FONT}`;
+  }
+  return s;
+}
+
+/**
+ * Nama: dua patokan dari template alat branding. Nama pendek (mis. AYU) memakai huruf besar NAME_MAX dengan garis dasar lebih rendah;
+ * nama panjang (mis. SINTA FLORENCE) mengecil sampai muat satu baris, garis dasarnya ikut naik ke patokan NAME_LONG.
+ */
+export function nameLayout(size: number): { size: number; baseline: number } {
+  const t = Math.max(0, Math.min(1, (size - NAME_LONG.size) / (NAME_MAX.size - NAME_LONG.size)));
+  return { size, baseline: Math.round(NAME_LONG.baseline + t * (NAME_MAX.baseline - NAME_LONG.baseline)) };
+}
+
 /** Gambar stiker nama dari data agen (desain mengikuti file alat branding Brighton). */
 export async function renderStiker(d: StikerData): Promise<HTMLCanvasElement> {
   await loadSuratFonts();
@@ -57,9 +83,11 @@ export async function renderStiker(d: StikerData): Promise<HTMLCanvasElement> {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   const cx = LEFT_X + LEFT_W / 2;
-  centered(ctx, d.name.trim(), 800, 190, cx, 405, LEFT_W);
-  centered(ctx, d.phone.trim(), 800, 190, cx, 630, LEFT_W);
-  centered(ctx, d.link.trim(), 500, 96, cx, 760, LEFT_W);
+  const name = nameLayout(fitSize(ctx, d.name.trim(), 800, NAME_MAX.size, LEFT_W));
+  ctx.font = `800 ${name.size}px ${FONT}`;
+  ctx.fillText(d.name.trim(), cx, name.baseline);
+  centered(ctx, d.phone.trim(), 800, PHONE.size, cx, PHONE.baseline, LEFT_W);
+  centered(ctx, d.link.trim(), 500, 100, cx, 762, LEFT_W);
 
   ctx.drawImage(logo, RIGHT_CX - logo.width / 2, 58);
   if (d.unit.trim()) centered(ctx, d.unit.trim(), 600, 78, RIGHT_CX, 298, 600);

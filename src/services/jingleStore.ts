@@ -103,6 +103,8 @@ function createSupabaseStore(config: SupabaseConfig): JingleStore {
           accessToken: auth.accessToken,
           headers: { Prefer: 'return=minimal' },
           body: JSON.stringify({
+            // Daftar jingle bersama untuk semua kantor, disimpan di kantor utama.
+            office: 'cibubur',
             title: title.trim(),
             url: `${config.url}/storage/v1/object/public/jingles/${path}`,
             storage_path: path

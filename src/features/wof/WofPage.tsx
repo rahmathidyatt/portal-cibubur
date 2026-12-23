@@ -18,7 +18,7 @@ export const WofPage: React.FC = () => {
 
   useEffect(() => {
     const birthdays = getBirthdayStore();
-    Promise.all([getClosingStore().list(), birthdays.list(), birthdays.listYears(auth).catch(() => new Map<string, number>())])
+    Promise.all([getClosingStore().list(), birthdays.list(auth), birthdays.listYears(auth).catch(() => new Map<string, number>())])
       .then(([c, b, years]) => {
         setClosings(c);
         setBirthdays(b.map((x) => (years.has(x.code) ? { ...x, year: years.get(x.code) } : x)));

@@ -115,7 +115,7 @@ export const BcSchedulePage: React.FC = () => {
       setAgents(a);
       if (b?.start) await store.syncTraining(b.start, auth).catch(() => undefined);
       await store.syncDaily(auth).catch(() => undefined);
-      setBirthdays(await getBirthdayStore().list().catch(() => []));
+      setBirthdays(await getBirthdayStore().list(auth).catch(() => []));
       const [y, m] = todayInJakarta().split('-').map(Number);
       setFloor((await getScheduleStore().getSchedule(y, m).catch(() => null))?.data ?? null);
       const [l, t] = await Promise.all([store.list(auth), store.listTargets(auth)]);

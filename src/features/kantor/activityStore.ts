@@ -11,7 +11,7 @@ const localRows = (): ActivityRow[] => {
   return Array.isArray(rows) ? rows : [];
 };
 
-/** Catat menu yang sedang dibuka. Server sendiri yang menentukan apakah sedang di luar jam kerja. */
+/** Catat menu yang sedang dibuka (24 jam). */
 export async function logActivity(email: string, menu: string, auth: AdminAuth): Promise<void> {
   const config = getSupabaseConfig();
   if (!config) {

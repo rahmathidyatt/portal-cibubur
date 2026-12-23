@@ -1,6 +1,6 @@
-/** Catatan menu yang dikerjakan admin di luar jam kerja (logika murni, dipakai mode demo & tes). */
+/** Catatan jam kerja: menu yang dikerjakan admin, dicatat 24 jam (logika murni, dipakai mode demo & tes). */
 import { MENU_BY_ID, deskForRoute } from './menus';
-import { localDate, localMinutes, outsideWorkHours, type Zona } from './time';
+import { localDate, type Zona } from './time';
 
 export interface ActivityRow {
   id: number;
@@ -18,10 +18,9 @@ export const KEEP_DAYS = 90;
 
 /**
  * Tambahkan satu heartbeat ke daftar catatan (urut lama → baru).
- * Hanya dicatat di luar jam kerja. Menu sama & jeda ≤ 2 menit → sesi diperpanjang, selain itu sesi baru.
+ * Dicatat kapan pun (24 jam). Menu sama & jeda ≤ 2 menit → sesi diperpanjang, selain itu sesi baru.
  */
 export function addBeat(rows: ActivityRow[], email: string, menu: string, tz: Zona, nowMs: number): ActivityRow[] {
-  if (!outsideWorkHours(localMinutes(nowMs, tz))) return rows;
   const keepFrom = nowMs - KEEP_DAYS * 86_400_000;
   const kept = rows.filter((r) => Date.parse(r.started_at) >= keepFrom);
   const now = new Date(nowMs).toISOString();

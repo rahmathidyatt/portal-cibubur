@@ -4,7 +4,11 @@ import { getSupabaseConfig, readLocal, supabaseFetch, writeLocal, type SupabaseC
 
 /** Data ulang tahun agen: dibaca semua orang (pengingat beranda), diubah hanya oleh admin. */
 export interface BirthdayStore {
-  list(): Promise<AgentBirthday[]>;
+  /**
+   * Admin wajib mengirim auth: tanpa token, server membaca data kantor utama (untuk beranda pengunjung),
+   * sehingga admin kantor lain akan melihat data Cibubur.
+   */
+  list(auth?: AdminAuth): Promise<AgentBirthday[]>;
   /** Tambah atau perbarui berdasarkan kode agen. */
   upsert(entries: AgentBirthday[], auth: AdminAuth): Promise<void>;
   remove(code: string, auth: AdminAuth): Promise<void>;
@@ -73,10 +77,11 @@ interface Row {
 
 function createSupabaseStore(config: SupabaseConfig): BirthdayStore {
   return {
-    async list() {
+    async list(auth) {
       const res = await supabaseFetch(
         config,
-        'rest/v1/agent_birthdays?select=code,name,birth_month,birth_day&order=birth_month.asc,birth_day.asc,name.asc'
+        'rest/v1/agent_birthdays?select=code,name,birth_month,birth_day&order=birth_month.asc,birth_day.asc,name.asc',
+        { accessToken: auth?.isAdmin ? auth.accessToken : undefined }
       );
       const rows = (await res.json()) as Row[];
       return rows.map((r) => ({ code: r.code, name: r.name, month: r.birth_month, day: r.birth_day }));
@@ -115,7 +120,7 @@ function createSupabaseStore(config: SupabaseConfig): BirthdayStore {
     },
     async removeMonth(month, auth) {
       requireAdmin(auth);
-      const res = await supabaseFetch(config, `rest/v1/agent_birthdays?select=code&birth_month=eq.${month}`);
+      const res = await supabaseFetch(config, `rest/v1/agent_birthdays?select=code&birth_month=eq.${month}`, { accessToken: auth.accessToken });
       const codes = ((await res.json()) as { code: string }[]).map((r) => r.code);
       await supabaseFetch(config, `rest/v1/agent_birthdays?birth_month=eq.${month}`, {
         method: 'DELETE',

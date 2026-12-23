@@ -3,6 +3,7 @@ import { getBirthdayStore } from '../services/birthdayStore';
 import { birthdayReminders, type AgentBirthday } from '../features/birthdays/birthdays';
 import { BIRTHDAY_WISH_CHANGED, DEFAULT_BIRTHDAY_WISH, getBirthdayWish, type BirthdayWish } from '../services/settingsStore';
 import { useLang } from '../i18n/lang';
+import { useAdmin } from '../hooks/useAdmin';
 
 /** "Vina (MHBX)" → "VINA (MHBX)". */
 export function birthdayName(name: string): string {
@@ -18,15 +19,17 @@ export const BirthdayReminder: React.FC<{ today: string }> = ({ today }) => {
   const { lang } = useLang();
   const [list, setList] = useState<AgentBirthday[]>([]);
   const [wish, setWish] = useState<BirthdayWish>(DEFAULT_BIRTHDAY_WISH);
+  // Admin membaca data kantornya sendiri; pengunjung membaca data kantor utama.
+  const { auth } = useAdmin();
 
   useEffect(() => {
     let alive = true;
     getBirthdayStore()
-      .list()
+      .list(auth)
       .then((rows) => alive && setList(rows))
       .catch(() => alive && setList([]));
     const loadWish = () =>
-      void getBirthdayWish().then((w) => {
+      void getBirthdayWish(auth).then((w) => {
         if (alive) setWish(w);
       });
     loadWish();
@@ -35,7 +38,7 @@ export const BirthdayReminder: React.FC<{ today: string }> = ({ today }) => {
       alive = false;
       window.removeEventListener(BIRTHDAY_WISH_CHANGED, loadWish);
     };
-  }, []);
+  }, [auth]);
 
   const { today: todayList, tomorrow } = birthdayReminders(list, today);
   if (todayList.length === 0 && tomorrow.length === 0) return null;

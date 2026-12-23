@@ -20,6 +20,7 @@ import {
   type Konsumsi
 } from './brightDay';
 import { getBrightDayStore } from './brightDayStore';
+import { useMyOffice } from '../office/officeStore';
 
 const input =
   'w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400';
@@ -42,6 +43,8 @@ function formatWib(d: Date): string {
 /** Menu admin: Report Bright Day (checklist acara + laporan after event + foto lampiran → PDF). */
 export const BrightDayPage: React.FC = () => {
   const { auth } = useAdmin();
+  // Lokasi bawaan = nama kantor akun ini; tetap bisa diketik bebas.
+  const officeName = useMyOffice()?.name || BRIGHT_DAY_LOCATION;
   const toast = useToast();
   const store = getBrightDayStore();
   const [reports, setReports] = useState<BrightDayReport[] | null>(null);
@@ -92,13 +95,13 @@ export const BrightDayPage: React.FC = () => {
     const t = window.setTimeout(async () => {
       const { drawChecklistPage, loadBrightDayFonts } = await import('./brightDayPdf');
       await loadBrightDayFonts().catch(() => undefined);
-      if (!cancelled) setPreview(drawChecklistPage(draft, 1.6).toDataURL('image/png'));
+      if (!cancelled) setPreview(drawChecklistPage({ ...draft, location: draft.location?.trim() || officeName }, 1.6).toDataURL('image/png'));
     }, 250);
     return () => {
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [draft]);
+  }, [draft, officeName]);
 
   const update = (patch: Partial<BrightDayReport> | ((r: BrightDayReport) => BrightDayReport)) => {
     setDraft((d) => (d ? (typeof patch === 'function' ? patch(d) : { ...d, ...patch }) : d));
@@ -147,10 +150,11 @@ export const BrightDayPage: React.FC = () => {
     }
     setBusy('pdf');
     try {
+      const final = { ...draft, location: draft.location?.trim() || officeName };
       const urls = await Promise.all(draft.photos.map((p) => photoUrls[p.id] ?? store.photoDataUrl(p, auth)));
       const { buildBrightDayPdf } = await import('./brightDayPdf');
-      downloadBytes(await buildBrightDayPdf(draft, urls), pdfFileName(draft), 'application/pdf');
-      toast(`${pdfFileName(draft)} diunduh (${1 + urls.length} halaman).`);
+      downloadBytes(await buildBrightDayPdf(final, urls), pdfFileName(final), 'application/pdf');
+      toast(`${pdfFileName(final)} diunduh (${1 + urls.length} halaman).`);
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Gagal membuat PDF.', 'error');
     } finally {
@@ -279,7 +283,14 @@ export const BrightDayPage: React.FC = () => {
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <label className="text-xs font-semibold text-slate-700">
                     Lokasi
-                    <input className={`${input} mt-1 bg-stone-50 text-slate-600`} value={BRIGHT_DAY_LOCATION} readOnly aria-label="Lokasi" />
+                    <input
+                      className={`${input} mt-1`}
+                      value={draft.location ?? officeName}
+                      onChange={(e) => update({ location: e.target.value })}
+                      placeholder={officeName}
+                      maxLength={80}
+                      aria-label="Lokasi"
+                    />
                   </label>
                   <label className="text-xs font-semibold text-slate-700">
                     Admin In Charge
@@ -518,7 +529,7 @@ export const BrightDayPage: React.FC = () => {
                   </li>
                 ))}
               </ol>
-              <p className="text-[11px] text-slate-500">Nama file: {pdfFileName(draft)}</p>
+              <p className="text-[11px] text-slate-500">Nama file: {pdfFileName({ ...draft, location: draft.location?.trim() || officeName })}</p>
             </aside>
           </div>
         )}

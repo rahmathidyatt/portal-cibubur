@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Calendar, Users, CalendarRange, Receipt, TrendingUp, Music, Cake, GraduationCap, Flag, MessageCircle, ClipboardCheck, Trophy, Gift, FileSearch, CalendarClock, ScanLine, Sparkles, ImagePlus, Tag, Building2, UserCog, Mail, LayoutTemplate, FileSpreadsheet, Calculator, Inbox, Percent, Landmark } from 'lucide-react';
+import { ChevronDown, Calendar, Users, CalendarRange, Receipt, TrendingUp, Music, Cake, GraduationCap, Flag, MessageCircle, ClipboardCheck, Trophy, Gift, FileSearch, CalendarClock, ScanLine, Sparkles, ImagePlus, Tag, Building2, UserCog, Mail, LayoutTemplate, FileSpreadsheet, Calculator, Inbox, Percent, Landmark, ChartLine } from 'lucide-react';
 import type { PortalRoute } from '../hooks/useHashRoute';
 
 import { FEATURES } from '../data/features';
@@ -223,6 +223,14 @@ export const STAFF_LINKS = [
     route: 'staf-flyer' as PortalRoute,
     label: 'Flyer Agen',
     Icon: LayoutTemplate
+  },
+  {
+    group: 'Operasional',
+    href: '#staf-disc',
+    route: 'staf-disc' as PortalRoute,
+    label: 'DISC',
+    hint: 'Cari nama → hasil tes DISC',
+    Icon: ChartLine
   },
   {
     group: 'Operasional',

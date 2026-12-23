@@ -94,7 +94,7 @@ export const KantorPage: React.FC = () => {
     };
   }, [allowed, auth, email, office]);
 
-  // Catatan di luar jam kerja (super admin): baca tiap menit.
+  // Catatan jam kerja (super admin): baca tiap menit.
   useEffect(() => {
     if (!allowed) return;
     let alive = true;
@@ -311,7 +311,7 @@ export const KantorPage: React.FC = () => {
         </div>
 
         <div className="mt-4 overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)] ring-1 ring-slate-200">
-          <h2 className="border-b border-slate-100 px-4 py-3 text-sm font-bold text-slate-950">Catatan di luar jam kerja</h2>
+          <h2 className="border-b border-slate-100 px-4 py-3 text-sm font-bold text-slate-950">Catatan jam kerja</h2>
           {logs === null ? (
             <p className="px-4 py-3 text-sm text-slate-500">Memuat…</p>
           ) : logs.length === 0 ? (

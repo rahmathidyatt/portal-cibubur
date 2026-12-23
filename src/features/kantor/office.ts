@@ -196,6 +196,7 @@ export function buildOffice(): OfficeMap {
   // Baris atas (di bawah jendela): menu Operasional yang lebih baru.
   (
     [
+      ['disc', 18],
       ['flyer', 23],
       ['banner', 28]
     ] as const

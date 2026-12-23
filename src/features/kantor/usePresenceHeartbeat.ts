@@ -10,7 +10,7 @@ const INTERVAL_MS = 30_000;
 /**
  * Kirim status kehadiran admin setiap 30 detik dan setiap pindah menu.
  * Tab tidak aktif ≥ 3 menit → idle (dengan waktu mulai), tab aktif lagi → aktif.
- * Di luar jam kerja, menu yang dibuka ikut dicatat (lihat activityStore).
+ * Menu yang dibuka ikut dicatat sebagai catatan jam kerja, 24 jam (lihat activityStore).
  * Dipasang sekali di AdminShell.
  */
 export function usePresenceHeartbeat(route: string): void {
@@ -27,7 +27,7 @@ export function usePresenceHeartbeat(route: string): void {
       if (!a.isAdmin) return;
       const hb = heartbeatState(hiddenSince.current, Date.now());
       void sendHeartbeat(email, { route: r, ...hb }, a).catch(() => undefined);
-      // Di luar jam kerja: catat menu yang sedang dikerjakan (hanya saat aktif).
+      // Catatan jam kerja: catat menu yang sedang dikerjakan (hanya saat aktif).
       if (hb.state === 'aktif') void logActivity(email, activityMenuOf(r), a).catch(() => undefined);
     };
     const onVisibility = () => {

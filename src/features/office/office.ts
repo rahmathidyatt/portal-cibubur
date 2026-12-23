@@ -17,8 +17,18 @@ export interface OfficeInfo {
 
 /** Grup menu yang dikosongkan untuk kantor selain kantor utama. */
 const BRANCH_HIDDEN_GROUPS = new Set(['Ringkasan', 'Smart Messenger', 'Konten portal']);
-/** Pengecualian di grup tersembunyi yang tetap ada untuk kantor lain (data & pengingat per kantor). */
-const BRANCH_ALLOWED_ROUTES = new Set(['staf-ulang-tahun', 'staf-kantor', 'staf-kelola-staf']);
+/**
+ * Pengecualian di grup tersembunyi yang tetap ada untuk kantor lain: data & pengingat per kantor,
+ * Jingle (daftar lagu bersama, dikelola super admin), dan menu Smart Messenger (masih dalam pengembangan).
+ */
+const BRANCH_ALLOWED_ROUTES = new Set(['staf-ulang-tahun', 'staf-kantor', 'staf-kelola-staf', 'staf-jingle', 'staf-messenger-order', 'staf-nota']);
+
+/** Menu yang di kantor lain baru berupa halaman "dalam pengembangan" (tanpa data kantor utama). */
+const BRANCH_DEV_ROUTES = new Set(['staf-messenger-order', 'staf-nota']);
+
+export function inDevelopmentFor(office: string, route: string): boolean {
+  return office !== MAIN_OFFICE && BRANCH_DEV_ROUTES.has(route);
+}
 
 /** Boleh tidaknya sebuah menu admin tampil untuk kantor tertentu. */
 export function menuAllowedFor(office: string, link: { group: string; route: string }): boolean {

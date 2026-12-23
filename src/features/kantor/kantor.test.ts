@@ -148,19 +148,19 @@ test('mesin: 5 orang di Nota Medpro → 2 kursi utama, 2 kursi tambahan, 1 berdi
   assert.equal(office.seatOcc.size, 0);
 });
 
-test('catatan di luar jam kerja: hanya di luar 08.00–17.00, sesi digabung per menu', async () => {
+test('catatan jam kerja: dicatat 24 jam, sesi digabung per menu', async () => {
   const { addBeat, groupByDate, durationMin, activityMenuOf, activityLabel } = await import('./activityLog');
   const at = (iso: string) => Date.parse(iso);
-  let rows = addBeat([], 'a@x.id', 'medpro', 'WIB', at('2026-12-02T05:00:00Z')); // 12.00 WIB
-  assert.equal(rows.length, 0);
+  let rows = addBeat([], 'a@x.id', 'medpro', 'WIB', at('2026-12-02T05:00:00Z')); // 12.00 WIB ikut dicatat
+  assert.equal(rows.length, 1);
   rows = addBeat(rows, 'a@x.id', 'medpro', 'WIB', at('2026-12-02T12:00:00Z')); // 19.00 WIB
   rows = addBeat(rows, 'a@x.id', 'medpro', 'WIB', at('2026-12-02T12:01:00Z'));
   rows = addBeat(rows, 'a@x.id', 'medpro', 'WIB', at('2026-12-02T12:02:30Z'));
-  assert.equal(rows.length, 1);
-  assert.equal(durationMin(rows[0]), 3);
+  assert.equal(rows.length, 2);
+  assert.equal(durationMin(rows[1]), 3);
   rows = addBeat(rows, 'a@x.id', 'closing', 'WIB', at('2026-12-02T12:03:00Z'));
   rows = addBeat(rows, 'a@x.id', 'closing', 'WIB', at('2026-12-02T12:30:00Z')); // jeda > 2 menit → sesi baru
-  assert.equal(rows.length, 3);
+  assert.equal(rows.length, 4);
   // 07.30 WIB tanggal berikutnya → kelompok tanggal sendiri, terbaru dulu.
   rows = addBeat(rows, 'b@x.id', 'bc', 'WIB', at('2026-12-03T00:30:00Z'));
   const g = groupByDate(rows);

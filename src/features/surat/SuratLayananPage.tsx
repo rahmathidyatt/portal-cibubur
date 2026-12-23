@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ClipboardPaste, Download, ImagePlus, Loader2 } from 'lucide-react';
 import { PhoneField } from './PhoneField';
 import { AgentLinkFill } from '../flyer/AgentLinkFill';
-import { areaOf, dataUrlToImage, type AgentProfile } from '../flyer/agentProfile';
+import { cityOf, dataUrlToImage, type AgentProfile } from '../flyer/agentProfile';
 import { type SuratData } from './suratLayout';
 import { renderSurat, suratPdf } from './suratRender';
 
@@ -64,7 +64,7 @@ export const SuratLayananPage: React.FC = () => {
       bisnisUnit: p.officeName || d.bisnisUnit,
       telepon: p.phone || d.telepon,
       teleponTampil: p.phone ? '' : d.teleponTampil,
-      tradeArea: areaOf(p.area, ' & ') || d.tradeArea
+      tradeArea: cityOf(p.area) || d.tradeArea
     }));
     if (p.photo) setPhoto(await dataUrlToImage(p.photo));
   };
@@ -208,7 +208,7 @@ export const SuratLayananPage: React.FC = () => {
                 />
                 <label className="block">
                   <span className={labelCls}>Trade area</span>
-                  <input className={input} value={data.tradeArea} onChange={set('tradeArea')} placeholder="mis. Cibubur & Cileungsi" />
+                  <input className={input} value={data.tradeArea} onChange={set('tradeArea')} placeholder="mis. Bogor" />
                 </label>
               </div>
 

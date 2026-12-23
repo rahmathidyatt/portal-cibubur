@@ -36,7 +36,7 @@ export const BirthdayBcDialog: React.FC<{ agent: AgentBirthday; onClose: () => v
     let url = '';
     (async () => {
       try {
-        const [photoBlob, wish] = await Promise.all([getBirthdayPhotoStore().get(agent.code, auth), getBirthdayWish()]);
+        const [photoBlob, wish] = await Promise.all([getBirthdayPhotoStore().get(agent.code, auth), getBirthdayWish(auth)]);
         await loadCardFonts();
         const photo = await createImageBitmap(photoBlob);
         const canvas = renderBirthdayCard({ photo, name: shortName(agent.name), date: cardDate(todayInJakarta()), wish: wish.en });

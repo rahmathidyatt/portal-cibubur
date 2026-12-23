@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Cake, Camera, CheckCircle2, ImagePlus, Music, Pause, Play, Plus, Send, Sparkles, Upload } from 'lucide-react';
 import { useAdmin } from '../../hooks/useAdmin';
+import { useMyOffice } from '../office/officeStore';
 import { useToast } from '../../hooks/useToast';
 import { getJingleStore, JINGLES_CHANGED_EVENT } from '../../services/jingleStore';
 import { resolveJingleUrl, titleFromFileName, validateJingleFile, type Jingle } from '../../data/jingles';
@@ -44,11 +45,21 @@ const PageFrame: React.FC<{ title: string; description: string; children: React.
 );
 
 /** Menu admin: daftar jingle yang diputar di portal. */
-export const JinglePage: React.FC = () => (
-  <PageFrame title="Jingle Brighton" description="Lagu di daftar ini diputar bergantian di portal. Tambahkan jingle baru atau hapus yang sudah tidak berlaku.">
-    <JingleManager />
-  </PageFrame>
-);
+export const JinglePage: React.FC = () => {
+  const canManage = useMyOffice()?.isSuper === true;
+  return (
+    <PageFrame
+      title="Jingle Brighton"
+      description={
+        canManage
+          ? 'Lagu di daftar ini diputar bergantian di portal semua kantor. Tambahkan jingle baru atau hapus yang sudah tidak berlaku.'
+          : 'Lagu di daftar ini diputar bergantian di portal. Daftar jingle dikelola super admin.'
+      }
+    >
+      <JingleManager canManage={canManage} />
+    </PageFrame>
+  );
+};
 
 /** Menu admin: data ulang tahun agen untuk pengingat beranda. */
 export const BirthdayPage: React.FC = () => (
@@ -62,7 +73,8 @@ export const BirthdayPage: React.FC = () => (
 
 /* ------------------------------------------------------------------ */
 
-const JingleManager: React.FC = () => {
+/** canManage: hanya super admin yang bisa menambah & menghapus jingle (daftar bersama semua kantor). */
+const JingleManager: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const { auth } = useAdmin();
   const toast = useToast();
   const store = getJingleStore();
@@ -144,9 +156,10 @@ const JingleManager: React.FC = () => {
       <audio ref={previewRef} onEnded={() => setPreviewId(null)} />
       <h2 id="jingle-title" className="flex items-center gap-2 text-base font-bold text-slate-950">
         <Music className="w-4 h-4 text-amber-600" aria-hidden="true" />
-        Tambah jingle
+        {canManage ? 'Tambah jingle' : 'Daftar jingle'}
       </h2>
 
+      {canManage && (
       <form onSubmit={handleAdd} className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end" noValidate>
         <label className="flex items-center gap-3 rounded-xl border-2 border-dashed border-slate-300 bg-stone-50 px-4 py-3 cursor-pointer hover:border-amber-400">
           <Upload className="w-5 h-5 shrink-0 text-slate-500" aria-hidden="true" />
@@ -180,6 +193,7 @@ const JingleManager: React.FC = () => {
           {busy ? 'Mengunggah…' : 'Tambah jingle'}
         </button>
       </form>
+      )}
 
       {message && (
         <p
@@ -213,6 +227,7 @@ const JingleManager: React.FC = () => {
                   <span className="block text-xs text-slate-500">{t.url.startsWith('jingles/') ? 'Bawaan portal' : 'Unggahan admin'}</span>
                 </span>
               </span>
+              {canManage && (
               <ConfirmCancelButton
                 label="Hapus"
                 confirmLabel="Ya, hapus"
@@ -226,6 +241,7 @@ const JingleManager: React.FC = () => {
                   }
                 }}
               />
+              )}
             </li>
           ))}
         </ul>
@@ -245,8 +261,8 @@ const BirthdayWishEditor: React.FC = () => {
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    void getBirthdayWish().then(setWish);
-  }, []);
+    void getBirthdayWish(auth).then(setWish);
+  }, [auth]);
 
   const save = async (next: BirthdayWish, success: string) => {
     setBusy('save');
@@ -350,7 +366,7 @@ const BirthdayManager: React.FC = () => {
 
   const load = useCallback(async () => {
     try {
-      const all = await store.list();
+      const all = await store.list(auth);
       setList(all);
       if (!auth.isAdmin) return;
       // Foto agen: hapus otomatis yang bulan ulang tahunnya sudah lewat (bulan ini & bulan depan disimpan).

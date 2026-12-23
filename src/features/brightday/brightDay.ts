@@ -142,6 +142,8 @@ export interface BrightDayReport {
   cost: string;
   evaluation: string;
   photos: BrightDayPhoto[];
+  /** Lokasi acara (nama kantor); kosong = kantor bawaan. */
+  location?: string;
 }
 
 /** Centang bawaan: semua tercentang, kecuali pilihan konsumsi lain & pasangan finance/reimburse. */
@@ -223,9 +225,12 @@ export function formatCount(raw: string): string {
   return v === '' ? '-' : v;
 }
 
-export function pdfFileName(report: Pick<BrightDayReport, 'eventDate'>): string {
+/** Lokasi yang dicetak: isian admin, atau kantor bawaan bila kosong. */
+export const locationOf = (report: Pick<BrightDayReport, 'location'>): string => report.location?.trim() || BRIGHT_DAY_LOCATION;
+
+export function pdfFileName(report: Pick<BrightDayReport, 'eventDate' | 'location'>): string {
   const date = formatEventDate(report.eventDate);
-  return `${date || 'Report Bright Day'} - ${BRIGHT_DAY_LOCATION}.pdf`;
+  return `${date || 'Report Bright Day'} - ${locationOf(report)}.pdf`;
 }
 
 /** Hal yang wajib diisi sebelum PDF dibuat. */

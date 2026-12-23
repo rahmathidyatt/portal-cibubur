@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Upload, Download, Plus, Trash2, RefreshCw, Send, Check, X } from 'lucide-react';
 import { useAdmin } from '../../hooks/useAdmin';
+import { useMyOffice } from '../office/officeStore';
+import { MAIN_OFFICE } from '../office/office';
 import { todayInJakarta } from '../../utils/schedule';
 import { ConfirmCancelButton } from '../../components/ConfirmCancelButton';
 import {
@@ -81,6 +83,10 @@ function localInputToDeadline(value: string): string {
 
 export const FloorTimeSchedulerPage: React.FC = () => {
   const [tab, setTab] = useState<Tab>('data');
+  // Terbitkan & request hanya untuk kantor utama: kantor lain tidak punya beranda/halaman Floor Time pengunjung.
+  const myOffice = useMyOffice();
+  const canPublish = (myOffice?.office ?? MAIN_OFFICE) === MAIN_OFFICE;
+  const tabs = canPublish ? TABS : TABS.filter((t) => t.id !== 'publish');
 
   // Data agen
   const [fileName, setFileName] = useState<string>('');
@@ -169,7 +175,7 @@ export const FloorTimeSchedulerPage: React.FC = () => {
         </p>
 
         <div role="tablist" className="mt-6 flex flex-wrap gap-1 p-1 bg-slate-200/70 rounded-xl w-fit">
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <button
               key={t.id}
               type="button"
@@ -316,9 +322,9 @@ export const FloorTimeSchedulerPage: React.FC = () => {
             </div>
           )}
           {tab === 'result' && (
-            <ResultTab result={result} stale={stale} onGoPublish={() => setTab('publish')} />
+            <ResultTab result={result} stale={stale} onGoPublish={canPublish ? () => setTab('publish') : undefined} />
           )}
-          {tab === 'publish' && <PublishTab result={result} stale={stale} onShowResult={(r) => { setResult(r); setResultKey(''); setTab('result'); }} />}
+          {canPublish && tab === 'publish' && <PublishTab result={result} stale={stale} onShowResult={(r) => { setResult(r); setResultKey(''); setTab('result'); }} />}
         </div>
       </div>
     </section>
@@ -621,7 +627,7 @@ function useRenderedImages(data: ScheduleData | null, columns: RosterColumn[], s
   return { images, error };
 }
 
-const ResultTab: React.FC<{ result: GenerateResult | null; stale: boolean; onGoPublish: () => void }> = ({ result, stale, onGoPublish }) => {
+const ResultTab: React.FC<{ result: GenerateResult | null; stale: boolean; onGoPublish?: () => void }> = ({ result, stale, onGoPublish }) => {
   const [columns, setColumns] = useState<RosterColumn[]>([...ROSTER_COLUMNS]);
   const [sort, setSort] = useState<RosterSort>('default');
   const [period, setPeriod] = useState<number>(1);
@@ -722,10 +728,12 @@ const ResultTab: React.FC<{ result: GenerateResult | null; stale: boolean; onGoP
           </button>
           {busy && <span className="self-center text-xs text-slate-500">Menyiapkan file…</span>}
         </div>
-        <button type="button" className={btnPrimary} onClick={onGoPublish}>
-          <Send className="w-4 h-4" />
-          Terbitkan ke portal
-        </button>
+        {onGoPublish && (
+          <button type="button" className={btnPrimary} onClick={onGoPublish}>
+            <Send className="w-4 h-4" />
+            Terbitkan ke portal
+          </button>
+        )}
       </div>
 
       <div className={card}>

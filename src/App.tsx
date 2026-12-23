@@ -38,7 +38,7 @@ import { MESSENGER_HOME, MESSENGER_ROUTES, useMyRole } from './features/kantor/r
 import { ValuesBand } from './components/ValuesBand';
 import { BrandMark } from './components/BrandMark';
 import { BirthdayReminder } from './components/BirthdayReminder';
-import { MAIN_OFFICE } from './features/office/office';
+import { inDevelopmentFor, MAIN_OFFICE } from './features/office/office';
 import { useMyOffice } from './features/office/officeStore';
 
 // Alat staf dimuat terpisah agar halaman publik tetap ringan (PDF/ZIP/Excel hanya untuk staf).
@@ -66,6 +66,7 @@ const CommissionCalculatorPage = lazy(() =>
 const KprCalculatorPage = lazy(() => import('./features/finance/KprCalculatorPage').then((m) => ({ default: m.KprCalculatorPage })));
 const FinanceReportPage = lazy(() => import('./features/finance/FinanceReportPage').then((m) => ({ default: m.FinanceReportPage })));
 const LaporanBannerPage = lazy(() => import('./features/banner/LaporanBannerPage').then((m) => ({ default: m.LaporanBannerPage })));
+const DiscPage = lazy(() => import('./features/disc/DiscPage').then((m) => ({ default: m.DiscPage })));
 const FlyerAgenPage = lazy(() => import('./features/flyer/FlyerAgenPage').then((m) => ({ default: m.FlyerAgenPage })));
 const SuratLayananPage = lazy(() => import('./features/surat/SuratLayananPage').then((m) => ({ default: m.SuratLayananPage })));
 const StikerNamaPage = lazy(() => import('./features/stiker/StikerNamaPage').then((m) => ({ default: m.StikerNamaPage })));
@@ -247,6 +248,12 @@ function PortalApp() {
             </AdminShell>
           )}
         </main>
+        {/* Jingle bersama (dikelola super admin) ikut diputar di kantor lain. */}
+        {!messenger && (
+          <Suspense fallback={null}>
+            <JinglePlayer raised={false} />
+          </Suspense>
+        )}
       </div>
     );
   }
@@ -510,8 +517,31 @@ function StaffOnly({ onLogin }: { onLogin: () => void }) {
   );
 }
 
-/** Halaman di area admin sesuai rute. */
+/** Kantor lain: menu yang belum siap tampil sebagai "dalam pengembangan", tanpa memuat data kantor utama. */
 function StaffPage({ route }: { route: PortalRoute }) {
+  const office = useMyOffice();
+  if (office && inDevelopmentFor(office.office, route)) return <InDevelopmentPage route={route} officeName={office.name} />;
+  return <StaffPageContent route={route} />;
+}
+
+function InDevelopmentPage({ route, officeName }: { route: PortalRoute; officeName: string }) {
+  const title = route === 'staf-nota' ? 'Nota Smart Messenger' : 'Order Smart Messenger';
+  return (
+    <section className="bg-stone-50 min-h-[70vh] py-8 sm:py-12">
+      <div className="max-w-[1140px] mx-auto px-4 sm:px-6">
+        <p className="text-xs text-slate-500">Smart Messenger</p>
+        <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-slate-950">{title}</h1>
+        <div className="mt-6 rounded-2xl bg-white p-6 ring-1 ring-slate-200">
+          <p className="text-sm font-bold text-slate-950">Dalam pengembangan</p>
+          <p className="mt-1 text-sm text-slate-600">Menu ini sedang dikembangkan untuk {officeName}.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Halaman di area admin sesuai rute. */
+function StaffPageContent({ route }: { route: PortalRoute }) {
   switch (route) {
     case 'staf-floor-time':
       return <FloorTimeSchedulerPage />;
@@ -545,6 +575,8 @@ function StaffPage({ route }: { route: PortalRoute }) {
       return <SuratLayananPage />;
     case 'staf-flyer':
       return <FlyerAgenPage />;
+    case 'staf-disc':
+      return <DiscPage />;
     case 'staf-laporan-banner':
       return <LaporanBannerPage />;
     case 'staf-banner-unit':

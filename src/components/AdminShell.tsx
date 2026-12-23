@@ -1,5 +1,5 @@
 import { useAdmin } from '../hooks/useAdmin';
-import { menuAllowedFor } from '../features/office/office';
+import { inDevelopmentFor, menuAllowedFor } from '../features/office/office';
 import { switchOffice, useMyOffice } from '../features/office/officeStore';
 import React, { useEffect, useState } from 'react';
 import { Flag, Trophy, CalendarCheck, ChevronDown, GraduationCap, TrendingUp, ChevronLeft, ChevronRight, ShieldCheck, FileSpreadsheet } from 'lucide-react';
@@ -139,9 +139,11 @@ export const AdminShell: React.FC<AdminShellProps> = ({ route, email, children }
   const superAdmin = useIsSuperAdmin() === true;
   // Peran Messenger hanya melihat grup Messenger; menu lain disembunyikan sampai peran diketahui.
   const role = useMyRole();
-  const badges = useBadges();
-  // Kantor selain Cibubur: grup Ringkasan, Smart Messenger & Konten portal dikosongkan (kecuali Ulang tahun agen).
+  const allBadges = useBadges();
+  // Kantor selain Cibubur: grup Ringkasan & Konten portal dikosongkan (kecuali Ulang tahun agen & Jingle);
+  // Smart Messenger masih dalam pengembangan, jadi tanpa angka order.
   const office = useMyOffice();
+  const badges = office && inDevelopmentFor(office.office, 'staf-messenger-order') ? ({} as typeof allBadges) : allBadges;
   const { auth } = useAdmin();
   const links = STAFF_LINKS.filter(
     (l) =>

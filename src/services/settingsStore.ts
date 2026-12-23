@@ -27,11 +27,14 @@ export function validateWish(w: BirthdayWish): string | null {
   return null;
 }
 
-export async function getBirthdayWish(): Promise<BirthdayWish> {
+/** Ucapan ulang tahun kantor ini; admin mengirim auth agar yang dibaca ucapan kantornya sendiri. */
+export async function getBirthdayWish(auth?: AdminAuth): Promise<BirthdayWish> {
   const config = getSupabaseConfig();
   if (!config) return sanitize(readLocal<BirthdayWish | null>(LOCAL_KEY, null));
   try {
-    const res = await supabaseFetch(config, 'rest/v1/portal_settings?key=eq.birthday_wish&select=value');
+    const res = await supabaseFetch(config, 'rest/v1/portal_settings?key=eq.birthday_wish&select=value', {
+      accessToken: auth?.isAdmin ? auth.accessToken : undefined
+    });
     const rows = (await res.json()) as { value: Partial<BirthdayWish> }[];
     return sanitize(rows[0]?.value);
   } catch {

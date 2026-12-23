@@ -24,7 +24,7 @@ export const DateClock: React.FC = () => {
 
   return (
     <div className="relative isolate flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-      <WeatherBackdrop data={weather.data} />
+      {display.weather && <WeatherBackdrop data={weather.data} />}
       <div>
         <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-slate-500">{formatLongDateId(todayInJakarta(now))}</p>
         <time dateTime={`${hh}:${mm}`} className="mt-1 block text-4xl font-bold tracking-tight tabular-nums text-slate-950 sm:text-5xl">

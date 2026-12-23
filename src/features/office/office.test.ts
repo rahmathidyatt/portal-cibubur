@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { menuAllowedFor, officePath } from './office';
+import { inDevelopmentFor, menuAllowedFor, officePath } from './office';
 
-test('kantor lain: Ringkasan, Smart Messenger & Konten portal kosong kecuali Ulang tahun agen', () => {
+test('kantor lain: Ringkasan & Konten portal kosong kecuali Ulang tahun agen & Jingle; Smart Messenger dalam pengembangan', () => {
   const STAFF_LINKS = [
     { group: 'Ringkasan', route: 'staf-statistik' },
     { group: 'Ringkasan', route: 'staf-closing-rekap' },
@@ -19,10 +19,14 @@ test('kantor lain: Ringkasan, Smart Messenger & Konten portal kosong kecuali Ula
   assert.ok(allowed.includes('staf-kelola-staf')); // tetap untuk super admin yang sedang melihat kantor ini
   assert.ok(!allowed.includes('staf-statistik'));
   assert.ok(!allowed.includes('staf-closing-rekap'));
-  assert.ok(!allowed.includes('staf-nota'));
-  assert.ok(!allowed.includes('staf-messenger-order'));
+  assert.ok(allowed.includes('staf-nota'));
+  assert.ok(allowed.includes('staf-messenger-order'));
   assert.ok(!allowed.includes('staf-minbur'));
-  assert.ok(!allowed.includes('staf-jingle'));
+  assert.ok(allowed.includes('staf-jingle'));
+  assert.ok(inDevelopmentFor('harapan-indah', 'staf-nota'));
+  assert.ok(inDevelopmentFor('harapan-indah', 'staf-messenger-order'));
+  assert.ok(!inDevelopmentFor('cibubur', 'staf-nota'));
+  assert.ok(!inDevelopmentFor('harapan-indah', 'staf-bc'));
   assert.ok(allowed.includes('staf-ulang-tahun'));
   assert.ok(allowed.includes('staf-bc'));
   assert.ok(allowed.includes('staf-finance-laporan'));

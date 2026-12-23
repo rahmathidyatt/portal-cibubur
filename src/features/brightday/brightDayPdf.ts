@@ -3,8 +3,8 @@ import { dataUrlBytes } from '../../utils/image';
 import carlitoRegular from '../../assets/fonts/Carlito-Regular.ttf';
 import carlitoBold from '../../assets/fonts/Carlito-Bold.ttf';
 import {
-  BRIGHT_DAY_LOCATION,
   CHECKLIST,
+  locationOf,
   formatCost,
   formatCount,
   formatEventDate,
@@ -150,7 +150,7 @@ export function drawChecklistPage(report: BrightDayReport, scale = 3): HTMLCanva
 
   // Identitas acara
   const info = [
-    `Lokasi: ${BRIGHT_DAY_LOCATION}`,
+    `Lokasi: ${locationOf(report)}`,
     `Host: ${report.host.trim()}`,
     `Narasumber: ${report.speaker.trim()}`,
     `Tanggal Acara: ${formatEventDate(report.eventDate)}`,
@@ -298,7 +298,7 @@ export async function buildBrightDayPdf(report: BrightDayReport, photoDataUrls: 
   await loadBrightDayFonts();
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Checklist Bright Day Onsite - ${formatEventDate(report.eventDate)}`);
-  pdf.setAuthor(BRIGHT_DAY_LOCATION);
+  pdf.setAuthor(locationOf(report));
 
   const first = await pdf.embedPng(await canvasBytes(drawChecklistPage(report, 3)));
   pdf.addPage([PAGE_W, PAGE_H]).drawImage(first, { x: 0, y: 0, width: PAGE_W, height: PAGE_H });
